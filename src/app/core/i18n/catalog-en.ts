@@ -468,7 +468,7 @@ export const EN = {
     waiting: 'Waiting for the model…',
     busy: 'This chat is already running a generation — wait for it to finish or press Stop.',
     thought: 'Thought',
-    clickToWrite: 'Double-click to write the next question',
+    clickToWrite: 'Click to write the next question',
     clickToEdit: 'Double-click to edit this section',
     writeNext: 'Write the next direction…',
     stopped: 'Generation stopped',

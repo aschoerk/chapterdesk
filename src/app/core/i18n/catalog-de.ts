@@ -473,7 +473,7 @@ export const DE: typeof EN = {
     waiting: 'Warten auf das Modell…',
     busy: 'Dieser Chat läuft bereits – warten Sie auf das Ende oder drücken Sie Stopp.',
     thought: 'Gedanke',
-    clickToWrite: 'Doppelklicken, um die nächste Frage zu schreiben',
+    clickToWrite: 'Klicken, um die nächste Frage zu schreiben',
     clickToEdit: 'Doppelklicken, um diesen Abschnitt zu bearbeiten',
     writeNext: 'Schreiben Sie die nächste Anweisung…',
     stopped: 'Erzeugung gestoppt',

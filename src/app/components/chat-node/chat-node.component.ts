@@ -546,6 +546,12 @@ export class ChatNodeComponent implements OnDestroy {
    * child under its parent, shown in the navbar) without opening the editor.
    * The tree stays scrollable with the keyboard — entering the editor is
    * reserved for a double click (see onContentDblClick).
+   *
+   * EXCEPTION: the DRAFT node — the last direction in the chain (the unsent
+   * composer leaf, "Write the next direction…") — opens the editor on a single
+   * click. It is the thread's write target, so the second click of a double
+   * click would be pointless friction. A direction that already has children
+   * is NOT a draft: it still edits on double click only.
    */
   onContentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
@@ -560,6 +566,12 @@ export class ChatNodeComponent implements OnDestroy {
       return;
     }
     this.activate.emit(this.node().id);
+    if (this.isUnsentQuestion()) {
+      // Capture the clicked character so the editor opens with the caret
+      // there (same scroll continuity as the double-click path).
+      const caretOffset = this.captureRoClickOffset(event.clientX, event.clientY);
+      void this.startEdit('user', caretOffset);
+    }
   }
 
   /**

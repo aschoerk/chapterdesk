@@ -750,7 +750,7 @@ describe('ChatNodeComponent', () => {
       expect(fixture.nativeElement.querySelector('.inline-content-editor')).toBeNull();
     });
 
-    it('a single click on the empty question activates without opening the editor', async () => {
+    it('a single click on the draft node (last direction in the chain) opens the editor', async () => {
       createFixture(node({ id: 'n1', role: 'user', content: '' }));
       const area = fixture.nativeElement.querySelector('.empty-draft.click-to-edit') as HTMLElement;
       expect(area).not.toBeNull();
@@ -758,7 +758,32 @@ describe('ChatNodeComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       expect(emitted).toEqual(['n1']);
+      expect(component.isEditing()).toBe(true);
+    });
+
+    it('a single click on a direction that already has an answer only activates', async () => {
+      await openChat([
+        node({ id: 'q1', content: 'Direction' }),
+        node({ id: 'a1', parentId: 'q1', role: 'assistant', content: 'A chapter with text.' }),
+      ]);
+      createFixture(chatService.nodes().find(n => n.id === 'q1')!);
+      const area = fixture.nativeElement.querySelector('.click-to-edit') as HTMLElement;
+      expect(area).not.toBeNull();
+      area.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: 40 }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(emitted).toEqual(['q1']);
       expect(component.isEditing()).toBe(false);
+    });
+
+    it('captures the single-clicked caret offset for the draft node', async () => {
+      createFixture(node({ role: 'user', content: 'Some direction' }));
+      vi.spyOn(component as any, 'captureRoClickOffset').mockReturnValue(5);
+      const start = vi.spyOn(component, 'startEdit').mockResolvedValue(undefined);
+      const area = fixture.nativeElement.querySelector('.click-to-edit') as HTMLElement;
+      expect(area).not.toBeNull();
+      area.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 40, clientY: 40 }));
+      expect(start).toHaveBeenCalledWith('user', 5);
     });
 
     it('a single click inside a link does not activate the node', async () => {

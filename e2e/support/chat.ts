@@ -56,7 +56,8 @@ export async function askQuestion(page: Page, text: string): Promise<void> {
     .locator('.node-content.empty-draft.click-to-edit')
     .filter({ hasText: 'Write the next direction…' })
     .first();
-  await draft.dblclick();
+  // The draft leaf opens its editor on a SINGLE click.
+  await draft.click();
   const editor = page.locator('.editor-textarea').first();
   await expect(editor).toBeVisible();
   await editor.fill(text);
