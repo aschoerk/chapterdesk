@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ShortcutHelpComponent } from './shortcut-help.component';
 import { ShortcutHelpService } from '../../core/dialogs/shortcut-help.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -8,6 +8,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 describe('ShortcutHelpComponent', () => {
   let fixture: ComponentFixture<ShortcutHelpComponent>;
   let service: ShortcutHelpService;
+  let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -17,6 +18,10 @@ describe('ShortcutHelpComponent', () => {
     }).compileComponents();
     // Deterministic locale so the keycap assertions below are stable.
     TestBed.inject(I18nService).setLocale('en');
+    // Stub navigation: `provideRouter([])` has no `/config/shortcuts` route, so a
+    // real click would reject asynchronously *after* the injector is destroyed
+    // (NG0205 unhandled rejection). The click behaviour under test is closing.
+    navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     service = TestBed.inject(ShortcutHelpService);
     service.close();
     fixture = TestBed.createComponent(ShortcutHelpComponent);
@@ -53,6 +58,9 @@ describe('ShortcutHelpComponent', () => {
 
     link.click();
     fixture.detectChanges();
+    // RouterLink hands the router a UrlTree, not the raw string.
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    expect(String(((navigateByUrl.mock.calls[0] as unknown[])[0]))).toBe('/config/shortcuts');
     expect(service.open()).toBe(false);
   });
 
