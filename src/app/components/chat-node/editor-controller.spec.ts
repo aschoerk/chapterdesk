@@ -71,6 +71,8 @@ describe('EditorController', () => {
       resolvePreferredModelId: () => 'alpha/model',
       clearAttachmentSelection: vi.fn(),
       onEditorTargetCleared: vi.fn(),
+      onBeforeSave: vi.fn(),
+      afterSave: vi.fn(),
       onDraftReplaced: vi.fn(),
       isUnsentQuestion: () => false,
       sendDraft: vi.fn(async () => undefined),

@@ -1420,6 +1420,119 @@ describe('ChatNodeComponent', () => {
   });
 
   // ------------------------------------------------------------------
+  // Editing: saving keeps the reading position (textarea → full content)
+  // ------------------------------------------------------------------
+
+  describe('editing: save keeps the reading position', () => {
+    /** Fake DOMRect standing in for jsdom's all-zero layout metrics. */
+    function fakeRect(top: number, bottom: number): DOMRect {
+      return {
+        top,
+        bottom,
+        left: 0,
+        right: 100,
+        width: 100,
+        height: bottom - top,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      } as DOMRect;
+    }
+
+    it('captures the editor\'s first visible line as a rendered fragment', async () => {
+      const q1 = node({
+        id: 'q1',
+        role: 'user',
+        content: 'First sentence one.\n\nSecond sentence two.',
+      });
+      const a1 = node({
+        id: 'a1',
+        chatId: 'chat-1',
+        parentId: 'q1',
+        role: 'assistant',
+        content: 'Answer',
+      });
+      await openChat([q1, a1]);
+      createFixture(q1);
+      await component.startEdit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const ta = fixture.nativeElement.querySelector('.editor-textarea') as HTMLTextAreaElement;
+      const tree = document.createElement('div');
+      document.body.appendChild(tree);
+      vi.spyOn(component as any, 'scrollParentOf').mockReturnValue(tree);
+      vi.spyOn(ta, 'getBoundingClientRect').mockReturnValue(fakeRect(100, 400));
+      vi.spyOn(tree, 'getBoundingClientRect').mockReturnValue(fakeRect(0, 500));
+      // The editor is scrolled to the second paragraph; the mirror measurement
+      // reports the source offset of that line.
+      vi.spyOn(component as any, 'offsetForContentTop').mockReturnValue(21);
+
+      (component as any).captureSaveAnchor();
+
+      // The anchor names the text that must stay put and the tree it lives in
+      // (the card may be replaced by a new version before the restore runs).
+      expect((component as any).pendingSaveAnchor).toMatchObject({
+        fragment: 'Second sentence two.',
+        tree,
+      });
+
+      (component as any).restoreSaveAnchor();
+      expect((component as any).pendingSaveAnchor).toBeNull();
+      document.body.removeChild(tree);
+      vi.restoreAllMocks();
+    });
+
+    it('captures before saving and restores after the version was stored', async () => {
+      const q1 = node({ id: 'q1', content: 'Original question' });
+      const a1 = node({
+        id: 'a1',
+        chatId: 'chat-1',
+        parentId: 'q1',
+        role: 'assistant',
+        content: 'Answer',
+      });
+      await openChat([q1, a1]);
+      createFixture(q1);
+      await startEditing(q1);
+      component.onDraftText('Rewritten question');
+
+      const capture = vi.spyOn(component as any, 'captureSaveAnchor').mockImplementation(() => {});
+      const restore = vi.spyOn(component as any, 'restoreSaveAnchor').mockImplementation(() => {});
+
+      await component.saveAsVersion();
+
+      expect(capture).toHaveBeenCalled();
+      expect(restore).toHaveBeenCalled();
+      expect(capture.mock.invocationCallOrder[0]).toBeLessThan(
+        restore.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('restores the position when saving changed nothing (editor just closes)', async () => {
+      const q1 = node({ id: 'q1', content: 'Unchanged question' });
+      const a1 = node({
+        id: 'a1',
+        chatId: 'chat-1',
+        parentId: 'q1',
+        role: 'assistant',
+        content: 'Answer',
+      });
+      await openChat([q1, a1]);
+      createFixture(q1);
+      await startEditing(q1);
+
+      const restore = vi.spyOn(component as any, 'restoreSaveAnchor').mockImplementation(() => {});
+      await component.saveAsVersion();
+
+      // No version was written, but the textarea → read-only switch still
+      // changes the node's height, so the view must be put back as well.
+      expect(restore).toHaveBeenCalled();
+      expect(component.isEditing()).toBe(false);
+    });
+  });
+
+  // ------------------------------------------------------------------
   // Editor model listbox (current + recently used first)
   // ------------------------------------------------------------------
 

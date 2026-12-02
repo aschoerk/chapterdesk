@@ -250,6 +250,90 @@ export function scrollTextareaToOffset(
 }
 
 /**
+ * The draft offset of the line sitting at the CONTENT position `contentTop` —
+ * the inverse of {@link scrollTopForOffset}. Used when the editor is saved:
+ * the textarea (a capped, internally scrolled box) is replaced by the fully
+ * rendered chapter, so the text at the same SCREEN position is a different
+ * line; the saved anchor keeps the reader on the sentence they were editing.
+ * Binary search over the character offsets keeps the (costly) mirror
+ * measurements logarithmic. Returns null when nothing is measurable
+ * (empty draft / no layout, e.g. jsdom).
+ */
+export function offsetForContentTop(
+  textarea: HTMLTextAreaElement,
+  draft: string,
+  contentTop: number
+): number | null {
+  if (!draft) return null;
+  if (contentTop <= 0) return 0;
+  let lo = 0;
+  let hi = draft.length;
+  let best: number | null = null;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const metrics = textareaCharMetrics(textarea, mid);
+    if (!metrics) return null;
+    if (metrics.contentTop >= contentTop) {
+      best = mid;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  return best ?? draft.length;
+}
+
+/**
+ * The whitespace-normalized markdown text starting at the source `offset`
+ * (~`length` chars) — a fragment that can be found again in the rendered
+ * content with {@link findTextRange} after the source was re-rendered (the
+ * markdown syntax around it disappears from the visible text). Returns null
+ * when nothing readable follows the offset.
+ */
+export function anchorFragmentAt(source: string, offset: number, length = 80): string | null {
+  const map = markerMapOf(source);
+  if (!map.text) return null;
+  // First normalized character at/after the source offset (the offset itself
+  // may sit on markdown syntax that produces no visible character).
+  let lo = 0;
+  let hi = map.sourceOf.length - 1;
+  let idx = map.sourceOf.length;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (map.sourceOf[mid] >= offset) {
+      idx = mid;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  const fragment = map.text.slice(idx, idx + length).trim();
+  return fragment.length >= 8 ? fragment : null;
+}
+
+/**
+ * Put `fragment` back at viewport Y `screenY` inside `tree` by adjusting its
+ * scrollTop. This is the save-side counterpart of the ro → editor scroll
+ * continuity: the inline editor is replaced by the full rendered content, so
+ * keeping the raw scrollTop would leave the reader at a different place.
+ * `searchRoot` narrows the text search to one node (the card was replaced by
+ * the new version, so its repeated phrases must not anchor elsewhere).
+ * Returns false when the text is not (yet) rendered / not measurable.
+ */
+export function scrollFragmentTo(
+  tree: HTMLElement,
+  fragment: string,
+  screenY: number,
+  searchRoot: Element = tree
+): boolean {
+  const range = findTextRange(searchRoot, fragment);
+  const rect = range?.getBoundingClientRect?.();
+  if (!rect || (!rect.width && !rect.height)) return false;
+  tree.scrollTop = Math.max(0, tree.scrollTop + rect.top - screenY);
+  return true;
+}
+
+/**
  * Make sure the TOP of the editor textarea is visible in the outer scroll
  * container — at least the upper part must be on screen, even when the node
  * sits deep in the conversation or the textarea is taller than the visible

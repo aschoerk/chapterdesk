@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { findTextRange, selectRangeAndScroll, sourceOffsetAtPoint } from './editor-scroll';
+import {
+  anchorFragmentAt,
+  findTextRange,
+  offsetForContentTop,
+  scrollFragmentTo,
+  selectRangeAndScroll,
+  sourceOffsetAtPoint,
+} from './editor-scroll';
 
 describe('sourceOffsetAtPoint (click-to-edit caret)', () => {
   let root: HTMLElement;
@@ -138,5 +145,86 @@ describe('selectRangeAndScroll', () => {
 
     expect(window.getSelection()?.toString()).toBe('old tower');
     root.remove();
+  });
+});
+
+describe('offsetForContentTop — scrollTop → draft offset (save side)', () => {
+  it('returns 0 for the top of the content', () => {
+    const ta = document.createElement('textarea');
+    ta.value = 'Some text';
+    expect(offsetForContentTop(ta, 'Some text', 0)).toBe(0);
+  });
+
+  it('returns null for an empty draft', () => {
+    const ta = document.createElement('textarea');
+    expect(offsetForContentTop(ta, '', 100)).toBeNull();
+  });
+});
+
+describe('anchorFragmentAt — source offset → rendered fragment', () => {
+  it('starts at the visible character after the markdown syntax', () => {
+    const source = '# Chapter\n\nThe **hero** enters.';
+    expect(anchorFragmentAt(source, source.indexOf('hero'))).toBe('hero enters.');
+  });
+
+  it('collapses source whitespace like the rendered text', () => {
+    const source = 'First line.\n\nSecond   line.';
+    expect(anchorFragmentAt(source, source.indexOf('Second'))).toBe('Second line.');
+  });
+
+  it('returns null when nothing readable follows the offset', () => {
+    expect(anchorFragmentAt('**', 0)).toBeNull();
+  });
+});
+
+describe('scrollFragmentTo — put the saved anchor back', () => {
+  let tree: HTMLElement;
+  let originalRect: any;
+
+  beforeEach(() => {
+    tree = document.createElement('div');
+    document.body.appendChild(tree);
+    originalRect = (Range.prototype as any).getBoundingClientRect;
+  });
+
+  afterEach(() => {
+    tree.remove();
+    if (originalRect === undefined) {
+      delete (Range.prototype as any).getBoundingClientRect;
+    } else {
+      (Range.prototype as any).getBoundingClientRect = originalRect;
+    }
+  });
+
+  it('adjusts the scrollTop so the fragment sits at the recorded viewport Y', () => {
+    tree.innerHTML = '<p>Start here.</p><p>The old tower.</p>';
+    let scrollTop = 500;
+    Object.defineProperty(tree, 'scrollTop', {
+      get: () => scrollTop,
+      set: (v: number) => {
+        scrollTop = v;
+      },
+      configurable: true,
+    });
+    (Range.prototype as any).getBoundingClientRect = () => ({
+      top: 700,
+      bottom: 720,
+      height: 20,
+      width: 100,
+      left: 0,
+      right: 100,
+      x: 0,
+      y: 700,
+      toJSON: () => ({}),
+    });
+
+    expect(scrollFragmentTo(tree, 'The old tower.', 300)).toBe(true);
+    // The fragment currently sits at 700 but must be at 300 → scroll down 400.
+    expect(scrollTop).toBe(900);
+  });
+
+  it('returns false when the text is not rendered (nothing to anchor)', () => {
+    tree.innerHTML = '<p>Something completely different.</p>';
+    expect(scrollFragmentTo(tree, 'The old tower.', 300)).toBe(false);
   });
 });

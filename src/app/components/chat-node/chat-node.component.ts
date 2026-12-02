@@ -56,7 +56,7 @@ import {
 import { RevealQueue } from '../../core/llm/reveal-queue';
 import { ChatUsageService } from '../../core/chat/chat-usage.service';
 import { AttachmentClipboardService } from '../../core/clipboard/attachment-clipboard.service';
-import { nearestScrollParent } from '../../core/util/dom-metrics';
+import { nearestScrollParent, textareaCharMetrics } from '../../core/util/dom-metrics';
 import { downloadUrl, filenameFromUrl } from '../../core/util/download';
 import { buildCtxMenuItems, type CtxMenuItem } from './context-menu';
 import { filesToAttachments as convertFilesToAttachments } from './attachments';
@@ -67,10 +67,13 @@ import { SendController } from './send-controller';
 import { DialogActionsController } from './dialog-actions';
 import { TextActionsController, type TextActionsHost, type EditorSelection } from './text-actions';
 import {
+  anchorFragmentAt,
   captureRoSourceOffset,
   ensureEditorTopOnScreen,
   findTextRange,
   followLiveScroll,
+  offsetForContentTop as draftOffsetForContentTop,
+  scrollFragmentTo,
   scrollTextareaToOffset,
   scrollTopForOffset as draftScrollTopForOffset,
   selectRangeAndScroll,
@@ -250,6 +253,19 @@ export class ChatNodeComponent implements OnDestroy {
    * textarea (scroll continuity ro → editor). null = no restore needed.
    */
   private pendingScrollOffset: number | null = null;
+
+  /**
+   * Reading anchor captured just before the editor is SAVED. Saving replaces
+   * the (capped, internally scrolled) textarea with the fully rendered
+   * chapter, so keeping the raw tree scrollTop would leave the reader at a
+   * different text — often at the end of the node. Stores the top-visible
+   * rendered fragment, the viewport Y it sat at and the node's position in the
+   * tree (its id changes with the new version), so the read-only view can be
+   * put back after the re-render.
+   */
+  private pendingSaveAnchor:
+    | { fragment: string; screenY: number; tree: HTMLElement; nodeIndex: number }
+    | null = null;
 
   /** Viewport coordinates of the open right-click menu, or null when closed. */
   readonly ctxMenu = signal<{ x: number; y: number } | null>(null);
@@ -458,6 +474,79 @@ export class ChatNodeComponent implements OnDestroy {
    */
   private scrollParentOf(el: HTMLElement): HTMLElement | null {
     return nearestScrollParent(el);
+  }
+
+  /**
+   * The draft offset of the line at the textarea CONTENT position
+   * `contentTop` (inverse of {@link scrollTopForOffset}). A delegate over the
+   * shared module helper so specs can stub the measurement.
+   */
+  private offsetForContentTop(textarea: HTMLTextAreaElement, contentTop: number): number | null {
+    return draftOffsetForContentTop(textarea, this.contentDraft(), contentTop);
+  }
+
+  /**
+   * Capture where the user is reading inside the editor, so a save can put
+   * the read-only view back at the same spot: the first visible line is
+   * measured and turned into a rendered-text fragment. The restore runs on the
+   * TREE because the card may be replaced by a new version after the save.
+   */
+  private captureSaveAnchor(): void {
+    const textarea = this.editArea()?.nativeElement;
+    const tree = textarea ? this.scrollParentOf(textarea) : null;
+    if (!textarea || !tree) {
+      this.pendingSaveAnchor = null;
+      return;
+    }
+    const treeRect = tree.getBoundingClientRect();
+    const taRect = textarea.getBoundingClientRect();
+    const probe = textareaCharMetrics(textarea, 0);
+    if (!probe || (!treeRect.height && !taRect.height)) {
+      this.pendingSaveAnchor = null;
+      return;
+    }
+    // The top of the visible band, snapped to where the textarea's text
+    // starts (when the textarea is scrolled past, the tree's top wins).
+    const screenY = Math.max(taRect.top + probe.paddingTop, treeRect.top);
+    const contentTop = Math.max(0, textarea.scrollTop + (screenY - taRect.top - probe.paddingTop));
+    const offset = this.offsetForContentTop(textarea, contentTop);
+    const fragment = offset == null ? null : anchorFragmentAt(this.contentDraft(), offset);
+    if (!fragment) {
+      this.pendingSaveAnchor = null;
+      return;
+    }
+    // The version gets a NEW node id, so remember WHERE in the tree the card
+    // sits — the restore searches only that node (a repeated phrase in another
+    // chapter must not pull the view there).
+    const cards = Array.from(tree.querySelectorAll('[data-node-id]'));
+    const card = textarea.closest('[data-node-id]');
+    this.pendingSaveAnchor = {
+      fragment,
+      screenY,
+      tree,
+      nodeIndex: card ? cards.indexOf(card) : -1,
+    };
+  }
+
+  /**
+   * Put the read-only view back at the spot the editor was scrolled to. Runs
+   * after the save's re-render and searches the TREE (not this card's content)
+   * because the card is replaced by the new version. The apply is repeated
+   * once the Angular re-render / browser layout has settled; a second run is a
+   * no-op because the fragment then already sits at `screenY`.
+   */
+  private restoreSaveAnchor(): void {
+    const anchor = this.pendingSaveAnchor;
+    this.pendingSaveAnchor = null;
+    if (!anchor) return;
+    const apply = () => {
+      if (!anchor.tree.isConnected) return;
+      const cards = Array.from(anchor.tree.querySelectorAll('[data-node-id]'));
+      const scope = anchor.nodeIndex >= 0 ? cards[anchor.nodeIndex] ?? anchor.tree : anchor.tree;
+      scrollFragmentTo(anchor.tree, anchor.fragment, anchor.screenY, scope);
+    };
+    queueMicrotask(apply);
+    requestAnimationFrame(() => requestAnimationFrame(apply));
   }
 
   /**
@@ -1529,6 +1618,8 @@ export class ChatNodeComponent implements OnDestroy {
       resolvePreferredModelId: node => this.resolvePreferredModelId(node),
       clearAttachmentSelection: () => this.clearAttachmentSelection(),
       onEditorTargetCleared: () => { this.pendingScrollOffset = null; },
+      onBeforeSave: () => this.captureSaveAnchor(),
+      afterSave: () => this.restoreSaveAnchor(),
       onDraftReplaced: () => requestAnimationFrame(() => this.resizeTextarea()),
       isUnsentQuestion: () => this.isUnsentQuestion(),
       sendDraft: () => this.sendDraft(),

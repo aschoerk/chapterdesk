@@ -31,6 +31,12 @@ export interface EditorHost {
   clearAttachmentSelection(): void;
   /** The card drops its scroll-restore target (a DOM concern). */
   onEditorTargetCleared(): void;
+  /** Remember where the editor is scrolled before a save swaps the textarea
+   *  for the full rendered content (a DOM concern). */
+  onBeforeSave(): void;
+  /** Put the read-only view back at the remembered spot after the save's
+   *  re-render (a DOM concern). */
+  afterSave(): void;
   /** Re-focus/resize the textarea (a DOM concern) after a search replacement. */
   onDraftReplaced(): void;
   /** Re-target the card to a new node version (`activate.emit`). */
@@ -245,6 +251,12 @@ export class EditorController {
     const attachmentsUnchanged =
       JSON.stringify(attachments) === JSON.stringify(node.attachments || []);
 
+    // Remember the editor's reading position BEFORE the textarea is replaced:
+    // the read-only content is the full rendered chapter (the textarea was a
+    // capped, internally scrolled box), so the raw tree scrollTop would show
+    // a different text afterwards — typically the end of the node.
+    host.onBeforeSave();
+
     // Nothing changed (empty draft without attachments, or identical text +
     // attachments and an untouched model listbox) → keep the node untouched
     // and just close the editor. Use closeEditor() (NOT cancelEdit()):
@@ -253,6 +265,7 @@ export class EditorController {
     if ((!newContent && attachments.length === 0) ||
       (newContent === node.content && attachmentsUnchanged && !this.modelTouched())) {
       this.closeEditor();
+      host.afterSave();
       return;
     }
 
@@ -283,6 +296,9 @@ export class EditorController {
       // Re-target the card to the new version BEFORE closing (the id changes).
       host.onActivated(saved.id);
       this.closeEditor();
+      // The textarea is gone and the full chapter is rendered — put the view
+      // back at the sentence the user was editing.
+      host.afterSave();
     } catch (err: any) {
       console.error(err);
       this.toast.error(this.i18n.t('node.saveFailed', { error: err?.message || err }));
