@@ -340,3 +340,37 @@ describe('LlmSseParser — generated images from a stream', () => {
     expect(parser.result().images).toHaveLength(1);
   });
 });
+
+describe('LlmSseParser — OpenAI Responses API lifecycle events', () => {
+  const frame = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`;
+
+  it('assembles response.output_text.delta events', () => {
+    const parser = new LlmSseParser();
+    const stream = frame({ type: 'response.created', response: { usage: null } })
+      + frame({ type: 'response.output_text.delta', delta: 'Hel' })
+      + frame({ type: 'response.output_text.delta', delta: 'lo' })
+      + frame({ type: 'response.completed', response: { usage: { input_tokens: 1, output_tokens: 2, total_tokens: 3 } } });
+    feed(parser, [stream]);
+    const result = parser.result();
+    expect(result.content).toBe('Hello');
+    expect(result.usage).toEqual({ input_tokens: 1, output_tokens: 2, total_tokens: 3 });
+  });
+
+  it('assembles reasoning summary deltas as thinking', () => {
+    const parser = new LlmSseParser();
+    const stream = frame({ type: 'response.reasoning_summary_text.delta', delta: 'step ' })
+      + frame({ type: 'response.reasoning_summary_text.delta', delta: 'one' });
+    feed(parser, [stream]);
+    expect(parser.result().thinking).toBe('step one');
+  });
+
+  it('captures images from image_generation_call output items', () => {
+    const parser = new LlmSseParser();
+    const stream = frame({
+      type: 'response.output_item.done',
+      item: { type: 'image_generation_call', result: 'QUJD' }
+    });
+    feed(parser, [stream]);
+    expect(parser.result().images[0].url).toBe('data:image/png;base64,QUJD');
+  });
+});

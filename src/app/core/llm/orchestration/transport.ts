@@ -7,6 +7,12 @@ import { LlmLogService } from '../llm-log.service';
 import { normalizeChatMessages, type MessagePart, type LlmImagePart } from '../llm-message';
 import { readSseStream, type LlmChunk } from '../llm-sse';
 import {
+  buildResponsesPayload,
+  normalizeResponsesBody,
+  usesResponsesForCall,
+  RESPONSES_PATH,
+} from '../responses-api';
+import {
   MuxUnavailableError,
   ProxyMuxClient,
   type ProxyResponse,
@@ -253,28 +259,55 @@ export class LlmTransportService {
   }
 
   /**
-   * One raw chat-completions call (stream or non-stream). Returns parsed JSON
-   * for non-stream, or a `{choices:[{message:{content}}]}` lookalike for
-   * stream (an evaluator-friendly shape). Throws TransportError on any
-   * failure. Streaming fires `onChunk` per raw SSE chunk.
+   * One raw completion call (stream or non-stream). Returns parsed JSON for
+   * non-stream, or a `{choices:[{message:{content}}]}` lookalike for stream
+   * (an evaluator-friendly shape). Throws TransportError on any failure.
+   * Streaming fires `onChunk` per raw SSE chunk.
+   *
+   * Providers of type `openai` speak the native Responses API (`/responses`);
+   * every other OpenAI-compatible provider keeps `/chat/completions`. The
+   * Responses body is normalized back into the Chat-Completions shape so the
+   * evaluators remain endpoint-agnostic.
+   *
+   * When the Responses endpoint is NOT served (a local OpenAI-compatible
+   * server typed `openai` answers 404/405), the call is retried ONCE through
+   * the classic `/chat/completions` route (`forceChat`), so such setups keep
+   * working instead of failing hard.
    */
-  private async rawCompletion(req: CompletionRequest): Promise<CompletionResult> {
+  private async rawCompletion(
+    req: CompletionRequest,
+    opts: { forceChat?: boolean } = {},
+  ): Promise<CompletionResult> {
     const payloadMessages = normalizeChatMessages([...req.messages]);
     const stream = req.extras?.['stream'] !== false;
-    const payload: Record<string, unknown> = {
-      model: req.model.modelId,
-      messages: payloadMessages,
-      ...req.extras,
-    };
-    if (req.imageCapable) payload['modalities'] = req.imageOnlyModalities ? ['image'] : defaultModalities(req.model);
-    else if (req.textOnlyModalities) payload['modalities'] = ['text'];
-    payload['stream'] = stream;
-    if (stream) {
-      // Ask OpenAI-compatible providers to emit a final chunk carrying the
-      // whole-request usage block (tokens + cost) BEFORE [DONE], so streamed
-      // calls show usage in the log too. A caller-provided stream_options
-      // (e.g. to opt out) wins over this default.
-      payload['stream_options'] = req.extras?.['stream_options'] ?? { include_usage: true };
+    const useResponses = !opts.forceChat && usesResponsesForCall(req.provider, !!req.imageCapable);
+
+    let payload: Record<string, unknown>;
+    if (useResponses) {
+      payload = buildResponsesPayload({
+        modelId: req.model.modelId,
+        messages: payloadMessages,
+        extras: req.extras,
+        stream,
+        imageGeneration: !!req.imageCapable && !req.textOnlyModalities,
+        imageOnly: !!req.imageOnlyModalities,
+      });
+    } else {
+      payload = {
+        model: req.model.modelId,
+        messages: payloadMessages,
+        ...req.extras,
+      };
+      if (req.imageCapable) payload['modalities'] = req.imageOnlyModalities ? ['image'] : defaultModalities(req.model);
+      else if (req.textOnlyModalities) payload['modalities'] = ['text'];
+      payload['stream'] = stream;
+      if (stream) {
+        // Ask OpenAI-compatible providers to emit a final chunk carrying the
+        // whole-request usage block (tokens + cost) BEFORE [DONE], so streamed
+        // calls show usage in the log too. A caller-provided stream_options
+        // (e.g. to opt out) wins over this default.
+        payload['stream_options'] = req.extras?.['stream_options'] ?? { include_usage: true };
+      }
     }
 
     const logEntry = this.llmLog.record({
@@ -285,16 +318,22 @@ export class LlmTransportService {
       chatTitle: req.chat?.title,
       nodeId: req.chat?.nodeId,
       usecase: req.chat?.usecase,
-      endpoint: 'chat/completions',
+      endpoint: useResponses ? 'responses' : 'chat/completions',
       messages: payloadMessages.map(m => ({ role: m.role, content: m.content })),
       body: payload,
-      extras: { ...(req.extras ?? {}), ...(req.imageCapable ? { modalities: payload['modalities'] } : {}) }
+      extras: useResponses
+        ? { ...(req.extras ?? {}), ...(req.imageCapable ? { image_generation: true } : {}) }
+        : { ...(req.extras ?? {}), ...(req.imageCapable ? { modalities: payload['modalities'] } : {}) }
     });
+
+    /** Responses bodies are normalized into the Completions shape evaluators expect. */
+    const parsedBody = (raw: unknown): Record<string, unknown> =>
+      useResponses ? normalizeResponsesBody(raw) : (raw as Record<string, unknown>);
 
     const { controller, cleanup } = this.withAbort(req);
     try {
       const response = await this.ensureOk(
-        await this.postJson('/chat/completions', req.provider, payload, controller),
+        await this.postJson(useResponses ? RESPONSES_PATH : '/chat/completions', req.provider, payload, controller),
         logEntry,
         controller,
       );
@@ -312,9 +351,10 @@ export class LlmTransportService {
         const isPlainJson = /application\/json/i.test(contentType) && !/event-stream/i.test(contentType);
         if (isPlainJson) {
           const raw = await response.json();
+          const normalized = parsedBody(raw);
           this.llmLog.complete(logEntry, { response: raw });
-          const usage = (raw as Record<string, unknown>)['usage'];
-          return { content: '', thinking: '', raw, usage, logEntry, streamed: false };
+          const usage = normalized['usage'];
+          return { content: '', thinking: '', raw: normalized, usage, logEntry, streamed: false };
         }
         // Only the STREAMING path needs a readable body.
         if (!response.body) {
@@ -355,10 +395,18 @@ export class LlmTransportService {
       }
 
       const raw = await response.json();
+      const normalized = parsedBody(raw);
       this.llmLog.complete(logEntry, { response: raw });
-      const usage = (raw as Record<string, unknown>)['usage'];
-      return { content: '', thinking: '', raw, usage, logEntry, streamed: false };
+      const usage = normalized['usage'];
+      return { content: '', thinking: '', raw: normalized, usage, logEntry, streamed: false };
     } catch (err: unknown) {
+      // The Responses endpoint is not served by this (local, OpenAI-
+      // compatible) server → retry ONCE through the classic route.
+      const tErr = err as TransportError;
+      if (useResponses && !opts.forceChat && isMissingResponsesEndpoint(tErr)) {
+        console.warn(`/responses unavailable (${tErr.status}) — retrying via /chat/completions`);
+        return this.rawCompletion(req, { forceChat: true });
+      }
       this.throwTransportError(err, controller, req, logEntry);
     } finally {
       cleanup();
@@ -646,6 +694,20 @@ export class LlmTransportService {
       || /maximum context length|context length is|reduce the length|requested about \d+ tokens|too many tokens/i.test(text)
     );
   }
+}
+
+/**
+ * True when a failed Responses call means the ENDPOINT is missing (a local
+ * OpenAI-compatible server typed `openai`) rather than the MODEL being
+ * unavailable. Deliberately narrow: "No endpoints found for model" (an
+ * OpenRouter model-availability 404) must NOT switch protocols.
+ */
+export function isMissingResponsesEndpoint(err: { status?: number; text?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.status === 405) return true; // Method Not Allowed
+  if (err.status !== 404) return false;
+  const text = String(err.text ?? '');
+  return /unknown request url|unknown url|no such route|cannot post|unsupported endpoint|endpoint not (found|supported)|404 page not found|method not allowed/i.test(text);
 }
 
 /**

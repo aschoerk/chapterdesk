@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProviderConfig, SdCatalog } from '../../../models/chat-config';
 import { getServerConfig } from '../../util/server-config';
 import { normalizeProviderBaseUrl, isGoogleGeminiUrl } from '../../util/provider-url';
+import { buildResponsesPayload, usesResponsesApi, RESPONSES_PATH } from '../../llm/responses-api';
 
 /**
  * PROVIDER-CATALOG I/O: every call the app makes to a provider THROUGH the
@@ -97,26 +98,44 @@ export class ProviderCatalogService {
       }
     }
     try {
-      const response: any = await firstValueFrom(
-        this.http.post(
-          `${this.PROXY_BASE}/chat/completions`,
-          {
-            model: modelId,
-            messages: [{ role: 'user', content: 'Hi' }],
-            max_tokens: 5
-          },
-          {
-            headers: {
-              ...this.providerHeaders(provider),
-              'Content-Type': 'application/json',
-              'HTTP-Referer': 'https://chat-client.local',
-              'X-Title': 'ChapterDesk'
-            }
-          }
-        )
-      );
+      const headers = {
+        ...this.providerHeaders(provider),
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://chat-client.local',
+        'X-Title': 'ChapterDesk'
+      };
+      // Native OpenAI providers use the Responses API; every other
+      // OpenAI-compatible provider keeps /chat/completions.
+      const useResponses = usesResponsesApi(provider);
+      const response: any = useResponses
+        ? await firstValueFrom(
+            this.http.post(
+              `${this.PROXY_BASE}${RESPONSES_PATH}`,
+              buildResponsesPayload({
+                modelId,
+                messages: [{ role: 'user', content: 'Hi' }],
+                extras: { max_output_tokens: 16 },
+                stream: false
+              }),
+              { headers }
+            )
+          )
+        : await firstValueFrom(
+            this.http.post(
+              `${this.PROXY_BASE}/chat/completions`,
+              {
+                model: modelId,
+                messages: [{ role: 'user', content: 'Hi' }],
+                max_tokens: 5
+              },
+              { headers }
+            )
+          );
 
-      if (response?.choices?.length > 0) {
+      const answered = useResponses
+        ? Array.isArray(response?.output) || typeof response?.output_text === 'string'
+        : response?.choices?.length > 0;
+      if (answered) {
         return { ok: true, message: `Model "${modelId}" works` };
       }
       return { ok: false, message: 'Unexpected response from model' };

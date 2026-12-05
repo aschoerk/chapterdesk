@@ -282,7 +282,7 @@ export class ChatTreeWriterService {
     }
 
     const remaining = this.reader.getChildren(parentId);
-    if (remaining.length > 0) {
+    if (remaining.length > 0 && !this.reader.getActiveChildId(parentId)) {
       this.setActiveChild(parentId, this.reader.newestChild(parentId)!.id);
     }
 

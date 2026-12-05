@@ -227,7 +227,8 @@ describe('LLM orchestration — transport fallbacks (the retries stay in transpo
   }
 
   const model = makeModel({ architecture: { input_modalities: [], output_modalities: ['image'] } });
-  const provider = makeProvider();
+  // `custom` = plain OpenAI-compatible provider → the chat/completions path.
+  const provider = makeProvider({ type: 'custom', baseUrl: 'https://example.test/v1' });
 
   it('routes an image-only model (404 Qwen hint) to /images', async () => {
     fetchMock.mockResolvedValueOnce(errorResponse(
@@ -349,6 +350,161 @@ describe('LLM orchestration — transport fallbacks (the retries stay in transpo
     const entry = logRecordSpy.mock.results[0].value as LlmLogEntry;
     expect((entry.response as { usage?: unknown }).usage).toEqual(usage);
     logRecordSpy.mockRestore();
+  });
+
+  it('uses the Responses API for an openai provider (messages → instructions + input, SSE deltas, usage)', async () => {
+    const enc = new TextEncoder();
+    const frame = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`;
+    const body = frame({ type: 'response.created', response: { usage: null } })
+      + frame({ type: 'response.output_text.delta', delta: 'Hello ' })
+      + frame({ type: 'response.output_text.delta', delta: 'there.' })
+      + frame({ type: 'response.reasoning_summary_text.delta', delta: 'plan' })
+      + frame({ type: 'response.completed', response: { usage: { input_tokens: 3, output_tokens: 4, total_tokens: 7 } } })
+      + 'data: [DONE]\n\n';
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      headers: { get: () => 'text/event-stream' },
+      body: new ReadableStream<Uint8Array>({
+        start(controller) { controller.enqueue(enc.encode(body)); controller.close(); }
+      })
+    } as unknown as Response);
+
+    const openai = makeProvider({ type: 'openai', baseUrl: 'https://api.openai.com/v1' });
+    const completion = await transport.complete({
+      provider: openai,
+      model: makeModel({ modelId: 'gpt-4o' }),
+      messages: [{ role: 'system', content: 'Be nice' }, { role: 'user', content: 'Hi' }],
+      extras: { stream: true }
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/responses');
+    const sent = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body) as {
+      model?: string; messages?: unknown; instructions?: string; input?: unknown; stream?: boolean;
+    };
+    expect(sent.model).toBe('gpt-4o');
+    expect(sent.messages).toBeUndefined();
+    expect(sent.instructions).toBe('Be nice');
+    expect(sent.input).toEqual([{ role: 'user', content: 'Hi' }]);
+    expect(sent.stream).toBe(true);
+
+    expect(completion.content).toBe('Hello there.');
+    expect(completion.thinking).toBe('plan');
+    expect(completion.usage).toEqual({ input_tokens: 3, output_tokens: 4, total_tokens: 7 });
+  });
+
+  it('normalizes a non-stream Responses body (output items → text / reasoning / images)', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        object: 'response',
+        status: 'completed',
+        output: [
+          { type: 'reasoning', summary: [{ type: 'summary_text', text: 'think' }] },
+          { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'A scene.' }] },
+          { type: 'image_generation_call', result: 'QUJD' }
+        ],
+        usage: { input_tokens: 2, output_tokens: 5, total_tokens: 7 }
+      })
+    } as unknown as Response);
+
+    const openai = makeProvider({ type: 'openai', baseUrl: 'https://api.openai.com/v1' });
+    const result = await transport.completeImage({
+      provider: openai,
+      model: makeModel({ modelId: 'gpt-image-1', architecture: { input_modalities: [], output_modalities: ['image'] } }),
+      messages: [{ role: 'user', content: 'Draw a castle' }]
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/responses');
+    const message = (result as { choices: { message: { content?: string; reasoning?: string; images?: { image_url: { url: string } }[] } }[] })
+      .choices[0].message;
+    expect(message.content).toBe('A scene.');
+    expect(message.reasoning).toBe('think');
+    expect(message.images?.[0].image_url.url).toBe('data:image/png;base64,QUJD');
+  });
+
+  it('uses the Responses API for OpenRouter TEXT calls', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({
+        object: 'response',
+        status: 'completed',
+        output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'OpenRouter says hi.' }] }],
+        usage: { input_tokens: 4, output_tokens: 5, total_tokens: 9 }
+      })
+    } as unknown as Response);
+
+    const logRecordSpy = vi.spyOn(TestBed.inject(LlmLogService), 'record');
+    const result = await transport.complete({
+      provider: makeProvider({ type: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1' }),
+      model,
+      messages: [{ role: 'user', content: 'Hi' }],
+      extras: { stream: false }
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/responses');
+    const sent = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body) as { input?: unknown; messages?: unknown };
+    expect(sent.messages).toBeUndefined();
+    expect(sent.input).toEqual([{ role: 'user', content: 'Hi' }]);
+    expect(result.usage).toEqual({ input_tokens: 4, output_tokens: 5, total_tokens: 9 });
+    expect((logRecordSpy.mock.results[0].value as LlmLogEntry).endpoint).toBe('responses');
+    logRecordSpy.mockRestore();
+  });
+
+  it('keeps image-capable OpenRouter calls on /chat/completions (no Responses image tool)', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ choices: [{ message: { images: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,QQ==' } }] } }] })
+    } as unknown as Response);
+
+    await transport.completeImage({
+      provider,
+      model: makeModel({ architecture: { input_modalities: [], output_modalities: ['image'] } }),
+      messages: [{ role: 'user', content: 'Draw a castle' }]
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/chat/completions');
+    const sent = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body) as { modalities?: string[] };
+    expect(sent.modalities).toEqual(['image']);
+  });
+
+  it('does NOT switch protocols for an OpenRouter model-availability 404 ("No endpoints found")', async () => {
+    fetchMock.mockResolvedValueOnce(errorResponse(404, '{"error":{"message":"No endpoints found for some/model"}}'));
+
+    await expect(transport.complete({
+      provider: makeProvider({ type: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1' }),
+      model: makeModel({ modelId: 'some/model' }),
+      messages: [{ role: 'user', content: 'Hi' }],
+      extras: { stream: false }
+    })).rejects.toMatchObject({ status: 404 });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/responses');
+  });
+
+  it('falls back to /chat/completions when an `openai` provider does not serve /responses', async () => {
+    // A local OpenAI-COMPATIBLE server typed `openai` has no Responses API.
+    fetchMock.mockResolvedValueOnce(errorResponse(404, '{"error":{"message":"Unknown request URL: POST /responses"}}'));
+    fetchMock.mockResolvedValueOnce({
+      ok: true, status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Legacy answer.' } }] })
+    } as unknown as Response);
+
+    const local = makeProvider({ type: 'openai', baseUrl: 'http://localhost:1234/v1' });
+    const result = await transport.complete({
+      provider: local,
+      model: makeModel({ modelId: 'local-model' }),
+      messages: [{ role: 'user', content: 'Hi' }],
+      extras: { stream: false }
+    });
+
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/responses');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('/chat/completions');
+    const rawMsg = (result.raw as { choices: { message: { content: string } }[] }).choices[0].message;
+    expect(rawMsg.content).toBe('Legacy answer.');
   });
 
   it('handles a `stream: true` request answered with a plain JSON body as NON-stream (model cannot stream)', async () => {
@@ -532,7 +688,7 @@ describe('LLM orchestration — planned-scenes pipeline (use case 3)', () => {
     localStorage.clear();
     api = new InMemoryChatApi();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'img', displayName: 'Image', modelId: 'vendor/image', architecture: { input_modalities: [], output_modalities: ['image'] } },
         { id: 'txt', displayName: 'Texter', modelId: 'vendor/text' }

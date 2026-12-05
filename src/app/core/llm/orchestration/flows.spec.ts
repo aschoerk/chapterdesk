@@ -94,7 +94,7 @@ describe('LLM orchestration — structural flows (branch / insert / regenerate /
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }
@@ -1265,7 +1265,7 @@ describe('LLM orchestration — structure generation + language check flows', ()
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }
@@ -1533,7 +1533,7 @@ describe('LLM orchestration — rewrite-selection (marked text → variants)', (
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }
@@ -1718,7 +1718,7 @@ describe('LLM orchestration — interpretation only when the description is NOT 
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }
@@ -1885,7 +1885,7 @@ describe('LLM synchronization — excludeFromContext flag in the request builder
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' }
       ]

@@ -155,7 +155,13 @@ export class LlmSseParser {
     // request usage block — keep the LAST one so the log can show tokens /
     // cost for streamed calls too.
     if (json && typeof json === 'object') {
-      const usage = (json as Record<string, unknown>)['usage'];
+      const root = json as Record<string, unknown>;
+      // Chat Completions: top-level `usage`. Responses API: usage is nested on
+      // the `response` object of the final (`response.completed`) event.
+      const response = (root['response'] && typeof root['response'] === 'object')
+        ? (root['response'] as Record<string, unknown>)
+        : undefined;
+      const usage = root['usage'] ?? response?.['usage'];
       if (usage && typeof usage === 'object') this.usage = usage;
     }
     if (!contentBit && !thinkingBit && images.length === 0) {
@@ -259,6 +265,12 @@ export function extractThinking(source: Record<string, unknown> | undefined): st
 export function extractStreamImages(json: unknown): LlmImagePart[] {
   if (!json || typeof json !== 'object') return [];
   const root = json as Record<string, unknown>;
+
+  // Responses API: generated images arrive as `image_generation_call` items on
+  // `response.output_item.done` (and in the final `response.completed` body).
+  const responsesImages = extractResponsesImages(root);
+  if (responsesImages.length) return responsesImages;
+
   const choices = root['choices'];
   if (!Array.isArray(choices)) return extractLlmImages(json);
 
@@ -285,9 +297,48 @@ export function extractStreamImages(json: unknown): LlmImagePart[] {
  * Pull incremental text out of one parsed SSE JSON object.
  * Covers OpenAI, many CN compat gateways, and a few snapshot fields.
  */
+/** Images produced by the Responses API's hosted `image_generation` tool. */
+function extractResponsesImages(root: Record<string, unknown>): LlmImagePart[] {
+  const pushItem = (item: unknown, out: LlmImagePart[]): void => {
+    if (!item || typeof item !== 'object') return;
+    const i = item as Record<string, unknown>;
+    if (i['type'] !== 'image_generation_call' || typeof i['result'] !== 'string' || !i['result']) return;
+    const result = i['result'];
+    const url = /^(data:|https?:\/\/)/i.test(result) ? result : `data:image/png;base64,${result}`;
+    if (!out.some(x => x.url === url)) out.push({ url });
+  };
+
+  const out: LlmImagePart[] = [];
+  pushItem(root['item'], out);
+  const response = root['response'];
+  if (response && typeof response === 'object') {
+    const output = (response as Record<string, unknown>)['output'];
+    if (Array.isArray(output)) for (const item of output) pushItem(item, out);
+  }
+  return out;
+}
+
+/**
+ * Pull incremental text out of one parsed SSE JSON object.
+ * Covers OpenAI, many CN compat gateways, a few snapshot fields — and the
+ * lifecycle events of the OpenAI Responses API.
+ */
 export function extractLlmDelta(json: unknown): { content: string; thinking: string } {
   if (!json || typeof json !== 'object') return { content: '', thinking: '' };
   const root = json as Record<string, unknown>;
+
+  // ---- OpenAI Responses API streaming events ----
+  const eventType = typeof root['type'] === 'string' ? root['type'] : '';
+  if (eventType === 'response.output_text.delta' || eventType === 'response.refusal.delta') {
+    return { content: asText(root['delta']), thinking: '' };
+  }
+  if (eventType === 'response.reasoning_summary_text.delta' || eventType === 'response.reasoning_text.delta') {
+    return { content: '', thinking: asText(root['delta']) };
+  }
+  // A full Responses body handed in directly (non-stream fallback).
+  if (typeof root['output_text'] === 'string' && !Array.isArray(root['choices'])) {
+    return { content: root['output_text'], thinking: '' };
+  }
 
   const choice = Array.isArray(root['choices'])
     ? (root['choices'][0] as Record<string, unknown> | undefined)

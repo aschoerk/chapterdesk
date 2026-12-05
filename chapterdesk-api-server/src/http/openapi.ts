@@ -175,6 +175,60 @@ export const openApiSpec: OpenApiDocument = {
         }
       }
     },
+    '/proxy/responses': {
+      post: {
+        tags: ['Proxy'],
+        summary: 'Stream a native OpenAI Responses API call to the provider (SSE)',
+        operationId: 'proxyResponses',
+        parameters: [
+          {
+            name: 'x-target-base',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Provider base URL (BYOK). Required if x-provider-id is omitted.'
+          },
+          {
+            name: 'x-provider-id',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Stored provider id; uses its baseUrl and apiKey'
+          },
+          {
+            name: 'Authorization',
+            in: 'header',
+            required: false,
+            schema: { type: 'string' },
+            description: 'Bearer provider API key when using x-target-base'
+          }
+        ],
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object',
+            required: ['model', 'input'],
+            properties: {
+              model: { type: 'string' },
+              // Responses take `input` (string or message items) instead of
+              // `messages`; the proxy forwards it verbatim.
+              input: { type: 'object', additionalProperties: true },
+              instructions: { type: 'string' },
+              temperature: { type: 'number' },
+              max_output_tokens: { type: 'number' },
+              stream: { type: 'boolean', example: true }
+            }
+          })
+        },
+        responses: {
+          '200': {
+            description: 'Upstream SSE or JSON',
+            content: { 'application/json': { schema: { type: 'object', additionalProperties: true } } }
+          },
+          '400': { description: 'Missing x-target-base or x-provider-id', content: json(ref('Error')) }
+        }
+      }
+    },
     '/api/health': {
       get: {
         tags: ['Meta'],

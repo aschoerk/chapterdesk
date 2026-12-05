@@ -46,7 +46,7 @@ describe('LLM orchestration — append (normal send: user/director at the end + 
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }
@@ -303,7 +303,7 @@ describe('LLM orchestration — append (normal send: user/director at the end + 
     api = new InMemoryChatApi();
     const now = new Date().toISOString();
     seedApi(api, {
-      providers: [{ id: 'prov-1' }],
+      providers: [{ id: 'prov-1', type: 'custom', baseUrl: 'https://example.test/v1' }],
       models: [
         { id: 'm-1', displayName: 'Alpha', modelId: 'alpha/model' },
         { id: 'm-2', displayName: 'Beta', modelId: 'beta/model' }

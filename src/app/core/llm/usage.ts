@@ -41,7 +41,7 @@ export function parseProviderUsage(usage: unknown): ParsedUsage | null {
     const n = typeof v === 'number' ? v : (typeof v === 'string' ? Number(v) : NaN);
     return Number.isFinite(n) && n >= 0 ? n : undefined;
   };
-  const details = o['prompt_tokens_details'];
+  const details = o['prompt_tokens_details'] ?? o['input_tokens_details'];
   const out: ParsedUsage = {
     input: num(o['prompt_tokens']) ?? num(o['input_tokens']) ?? num(o['promptTokenCount']),
     output: num(o['completion_tokens']) ?? num(o['output_tokens']) ?? num(o['candidatesTokenCount']),
