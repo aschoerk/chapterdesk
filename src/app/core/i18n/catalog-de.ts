@@ -424,6 +424,8 @@ export const DE: typeof EN = {
     currentlyEditing: 'Wird gerade bearbeitet',
     chars: '{{count}} Zeichen',
     version: 'v{{n}}',
+    createdAt: 'Erstellt',
+    updatedAt: 'Aktualisiert',
     priorVersions: '{{n}} frühere Version(en)',
     priorVersionsWarn:
       'Diese älteren Versionen bleiben zum Nachlesen sichtbar. Sie liegen nicht auf dem aktiven Pfad und werden dem LLM nicht als Kontext geschickt.',

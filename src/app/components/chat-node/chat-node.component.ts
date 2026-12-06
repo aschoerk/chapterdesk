@@ -303,6 +303,51 @@ export class ChatNodeComponent implements OnDestroy {
     return parts.length ? parts.join(' · ') : null;
   });
 
+  /**
+   * Compact "created → last updated" stamps for the node header. Creation is
+   * the ORIGINAL version-1 time (oldest prior version), update is the node's
+   * own latest change — rendered as short as possible, full time in tooltip.
+   */
+  readonly nodeTimes = computed(() => {
+    const n = this.node();
+    const priors = this.priorVersions();
+    const first = priors.length ? priors[priors.length - 1] : n;
+    const created = first.createdAt || first.updatedAt || '';
+    const updated = n.updatedAt || n.createdAt || '';
+    if (!created) return null;
+    const changed = !!updated && updated !== created;
+    const createdLabel = this.dateTimeShort(created);
+    const updatedLabel = changed
+      ? (this.dayKey(created) === this.dayKey(updated)
+          ? this.timeShort(updated)
+          : this.dateTimeShort(updated))
+      : '';
+    const label = updatedLabel ? `${createdLabel} → ${updatedLabel}` : createdLabel;
+    const title = updatedLabel
+      ? `${this.i18n.t('node.createdAt')}: ${this.fullTime(created)} · ${this.i18n.t('node.updatedAt')}: ${this.fullTime(updated)}`
+      : `${this.i18n.t('node.createdAt')}: ${this.fullTime(created)}`;
+    return { label, title };
+  });
+
+  private dateTimeShort(value: string): string {
+    return this.i18n.formatDate(value, {
+      year: '2-digit', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  private timeShort(value: string): string {
+    return this.i18n.formatDate(value, { hour: '2-digit', minute: '2-digit' });
+  }
+
+  private dayKey(value: string): string {
+    return this.i18n.formatDate(value, { year: 'numeric', month: '2-digit', day: '2-digit' });
+  }
+
+  private fullTime(value: string): string {
+    return this.i18n.formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+
   /** USD cost label with adaptive precision (same as the /logs page). */
   formatCost(cost: number): string {
     if (!Number.isFinite(cost)) return '';

@@ -419,6 +419,8 @@ export const EN = {
     currentlyEditing: 'Currently being edited',
     chars: '{{count}} chars',
     version: 'v{{n}}',
+    createdAt: 'Created',
+    updatedAt: 'Updated',
     priorVersions: '{{n}} previous version(s)',
     priorVersionsWarn:
       'These older versions are kept for you to read. They are not on the active path and will not be sent to the LLM as context.',
