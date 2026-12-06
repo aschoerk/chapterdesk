@@ -73,6 +73,38 @@
         </label>
       </fieldset>
 
+      @if (canBatch()) {
+        <div class="rip-batch">
+          <span class="rip-label">{{ i18n.t('node.rewriteBatchLabel') }}</span>
+          <div class="rip-batch-row">
+            <button
+              type="button"
+              class="rip-batch-btn"
+              (click)="decBatch()"
+              [disabled]="batchCount() <= 1"
+              [title]="i18n.t('node.rewriteBatchDec')">−</button>
+            <input
+              id="rip-batch-count"
+              class="rip-batch-input"
+              type="number"
+              min="1"
+              [max]="maxBatchCount()"
+              [value]="batchCount()"
+              (input)="onBatchInput($event)"
+              [title]="i18n.t('node.rewriteBatchTitle')"
+            />
+            <button
+              type="button"
+              class="rip-batch-btn"
+              (click)="incBatch()"
+              [disabled]="batchCount() >= maxBatchCount()"
+              [title]="i18n.t('node.rewriteBatchInc')">+</button>
+            <span class="rip-batch-total">{{ batchCount() }} / {{ maxBatchCount() }}</span>
+          </div>
+          <small class="rip-batch-hint">{{ i18n.t('node.rewriteBatchHint') }}</small>
+        </div>
+      }
+
       @if (models().length) {
         <label class="rip-field rip-model">
           <span class="rip-label">{{ i18n.t('node.rewriteModelLabel') }}</span>

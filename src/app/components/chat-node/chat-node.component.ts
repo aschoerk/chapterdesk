@@ -14,7 +14,7 @@ import { MarkdownService } from '../../core/chat/markdown.service';
 import { markFragmentInSource } from '../../core/util/mark-fragment';
 import { NodeEditSession} from '../../core/chat/node-edit-session';
 import {ConfirmService} from '../../core/dialogs/confirm.service';
-import { RewriteInPlaceDialogService } from '../../core/dialogs/rewrite-in-place-dialog.service';
+import { RewriteInPlaceDialogService, type RewriteInPlaceResult } from '../../core/dialogs/rewrite-in-place-dialog.service';
 import { ChatParametersService } from '../../core/chat/chat-parameters.service';
 import {
   isImageMime,
@@ -867,20 +867,26 @@ export class ChatNodeComponent implements OnDestroy {
   private async runFlow(
     usecase: 'send-branch' | 'send-insert' | 'send-regenerate' | 'send-rewrite' | 'send-prepend' | 'send-chapter-descriptions' | 'send-story-concept',
     pending: 'branch' | 'insert' | 'send' | 'prepend' | 'chapterDescriptions' | 'storyConcept',
-    builder?: (build: { vars: Record<string, unknown> }) => void
+    builder?: (build: { vars: Record<string, unknown> }) => void,
+    opts: { node?: ChatNode; signal?: AbortSignal } = {}
   ): Promise<boolean> {
-    const node = this.node();
+    const node = opts.node ?? this.node();
     const chatId = this.chatService.currentChatId();
     if (!chatId) return false;
     const chat = this.chatService.chats().find(c => c.id === chatId) ?? null;
 
-    const opSignal = this.chatService.beginChatOperation(chatId, 'stream');
+    // A batch passes its OWN chat-operation signal so all its steps share one
+    // busy guard and one Stop button; a plain action begins/ends its own.
+    const ownsOperation = !opts.signal;
+    const opSignal = opts.signal ?? this.chatService.beginChatOperation(chatId, 'stream');
     if (!opSignal) {
       this.toast.error(this.i18n.t('node.busy'));
       return false;
     }
-    this.isLoading.set(true);
-    this.pendingAction.set(pending);
+    if (ownsOperation) {
+      this.isLoading.set(true);
+      this.pendingAction.set(pending);
+    }
     try {
       const build: { chat: Chat; node: ChatNode; usecase: typeof usecase; vars: Record<string, unknown> } = {
         chat: chat as Chat,
@@ -894,13 +900,18 @@ export class ChatNodeComponent implements OnDestroy {
       if (flow?.activateId) this.activate.emit(flow.activateId);
       return true;
     } catch (err: any) {
-      console.error(err);
-      this.toast.error(this.i18n.t('node.failed', { error: err?.message || err }));
+      // A batch step stopped by the user is not an error worth alerting.
+      if (!opts.signal?.aborted) {
+        console.error(err);
+        this.toast.error(this.i18n.t('node.failed', { error: err?.message || err }));
+      }
       return false;
     } finally {
-      this.isLoading.set(false);
-      this.pendingAction.set(null);
-      this.chatService.endChatOperation(chatId);
+      if (ownsOperation) {
+        this.isLoading.set(false);
+        this.pendingAction.set(null);
+        this.chatService.endChatOperation(chatId);
+      }
     }
   }
 
@@ -1008,6 +1019,8 @@ export class ChatNodeComponent implements OnDestroy {
     const models = this.enabledModels();
     const preselected = this.rewriteInPlaceModelId(node, question, models);
     const providerId = models.find(m => m.modelId === preselected)?.providerId ?? '';
+    // Batch mode: the sections that may follow this one in reading order.
+    const followingSections = this.followingAssistantNodes(node.id);
 
     // Dedicated dialog (NOT the generic confirm): the configured
     // `structure.rewriteInPlace` prompt does the rewriting; the user supplies
@@ -1019,6 +1032,7 @@ export class ChatNodeComponent implements OnDestroy {
       modelId: preselected,
       providerId,
       followingCount: children.length,
+      batchLimit: followingSections.length,
       // The original direction is the "write from scratch" prefill of the
       // specification box (used when the current text is unticked).
       originalPrompt: (question.content ?? '').trim(),
@@ -1026,22 +1040,98 @@ export class ChatNodeComponent implements OnDestroy {
     if (result == null) return; // cancelled
     if (result.modelId) this.rememberRewriteInPlaceModel(result.modelId);
 
+    // BATCH MODE: rewrite this section + the requested number of FOLLOWING
+    // assistant sections, one after another, with the SAME settings.
+    const batchCount = Math.max(1, Math.round(result.batchCount ?? 1));
+    const targets: ChatNode[] = [node, ...followingSections.slice(0, batchCount - 1)];
+    if (targets.length > 1) {
+      await this.rewriteInPlaceBatch(chatId, targets, result);
+      return;
+    }
+
     // The following chapters are attached to the request so the model keeps
     // every detail they depend on — exactly as it did in the original.
     const following = this.dialogActions.followingAssistantContent(node.id);
     await this.runFlow('send-rewrite', 'send', build => {
-      // `specification`'s presence selects the text-rewrite mode of the flow.
-      build.vars['specification'] = result.specification;
-      // The dialog decides which parts of the story travel along.
-      build.vars['includeHistory'] = result.includeHistory;
-      build.vars['includeContent'] = result.includeContent;
-      build.vars['includeFollowing'] = result.includeFollowing;
-      build.vars['followingText'] = result.includeFollowing ? following : '';
-      if (result.modelId) {
-        build.vars['modelId'] = result.modelId;
-        if (result.providerId) build.vars['providerId'] = result.providerId;
-      }
+      this.applyRewriteVars(build, result, following);
     });
+  }
+
+  /**
+   * Rewrite several sections in one batch: the current assistant section plus
+   * the following ones, all with the settings collected by the dialog. Each
+   * step streams + versions its section in place; the next step therefore sees
+   * the already rewritten previous section as normal history. One chat
+   * operation guards the whole batch, so a single Stop cancels the remaining
+   * repetitions (the running one is finished and kept).
+   */
+  private async rewriteInPlaceBatch(
+    chatId: string,
+    targets: ChatNode[],
+    result: RewriteInPlaceResult
+  ): Promise<void> {
+    const opSignal = this.chatService.beginChatOperation(chatId, 'stream');
+    if (!opSignal) {
+      this.toast.error(this.i18n.t('node.busy'));
+      return;
+    }
+    this.isLoading.set(true);
+    this.pendingAction.set('send');
+    this.chatService.batchProgress.set({ current: 1, total: targets.length, unit: 'repetition' });
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        if (this.chatService.shouldStopAfterCurrentStep()) break;
+        // Re-read the live node: earlier steps re-hang the following text, so
+        // a stale object could point at retired parents.
+        const target = this.chatService.nodes()
+          .find(n => n.id === targets[i].id && n.isCurrent);
+        if (!target || target.role !== 'assistant' || !(target.content ?? '').trim()) continue;
+
+        this.chatService.batchProgress.set({ current: i + 1, total: targets.length, unit: 'repetition' });
+        const following = this.dialogActions.followingAssistantContent(target.id);
+        const ok = await this.runFlow('send-rewrite', 'send', build => {
+          this.applyRewriteVars(build, result, following);
+        }, { node: target, signal: opSignal });
+        if (!ok) break;
+      }
+    } finally {
+      this.chatService.batchProgress.set(null);
+      this.isLoading.set(false);
+      this.pendingAction.set(null);
+      this.chatService.endChatOperation(chatId);
+    }
+  }
+
+  /** Apply the dialog's rewrite settings to a `send-rewrite` flow build. */
+  private applyRewriteVars(
+    build: { vars: Record<string, unknown> },
+    result: RewriteInPlaceResult,
+    following: string
+  ): void {
+    // `specification`'s presence selects the text-rewrite mode of the flow.
+    build.vars['specification'] = result.specification;
+    // The dialog decides which parts of the story travel along.
+    build.vars['includeHistory'] = result.includeHistory;
+    build.vars['includeContent'] = result.includeContent;
+    build.vars['includeFollowing'] = result.includeFollowing;
+    build.vars['followingText'] = result.includeFollowing ? following : '';
+    if (result.modelId) {
+      build.vars['modelId'] = result.modelId;
+      if (result.providerId) build.vars['providerId'] = result.providerId;
+    }
+  }
+
+  /**
+   * The assistant sections that FOLLOW `nodeId` on the active path (with
+   * text). Used for the rewrite-in-place batch size and its targets.
+   */
+  private followingAssistantNodes(nodeId: string): ChatNode[] {
+    const path = this.chatService.getActivePath();
+    const start = path.findIndex(n => n.id === nodeId);
+    if (start < 0) return [];
+    return path
+      .slice(start + 1)
+      .filter(n => n.role === 'assistant' && !!(n.content ?? '').trim());
   }
 
   /**

@@ -45,6 +45,18 @@ a numbered item) and every entry to carry a real description.
     roll back. The picker defaults to the model that created the answer (or the
     one last chosen here) and lets you rewrite with a different model.
 
+!!! tip "Batch repetitions — rewrite several chapters the same way"
+    When at least one chapter follows, the dialog adds a **Batch repetitions**
+    picker (`1` … current + following chapters). `1` rewrites only this
+    chapter — the normal case: the current chapter according to the entered
+    instructions, without history and without the following text when those
+    switches are unticked. A higher number rewrites **this chapter and that
+    many following chapters** one after another, each with the **same**
+    settings (specification, send-along switches, model). The following
+    chapters of the last step are only sent along as context, never rewritten
+    beyond the chosen count. One **Stop** cancels the remaining repetitions;
+    the running one is finished and kept.
+
 ## Step 2 — use it in the Elaborate dialog
 
 **Elaborate** → **Chapter descriptions → lore** is already on whenever the story

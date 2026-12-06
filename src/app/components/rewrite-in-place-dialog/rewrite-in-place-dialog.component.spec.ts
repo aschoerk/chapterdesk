@@ -16,7 +16,11 @@ describe('RewriteInPlaceDialogComponent', () => {
     makeModel({ id: 'm-2', displayName: 'Beta', modelId: 'beta/model', providerId: 'prov-2' }),
   ];
 
-  function open(followingCount = 0, originalPrompt = ''): Promise<unknown> {
+  function open(
+    followingCount = 0,
+    originalPrompt = '',
+    batchLimit = 0,
+  ): Promise<unknown> {
     return dialog.open({
       node: makeNode({ id: 'a1', role: 'assistant', content: 'Answer' }),
       chat: null,
@@ -24,6 +28,7 @@ describe('RewriteInPlaceDialogComponent', () => {
       modelId: 'alpha/model',
       providerId: 'prov-1',
       followingCount,
+      batchLimit,
       originalPrompt,
     });
   }
@@ -75,6 +80,7 @@ describe('RewriteInPlaceDialogComponent', () => {
       includeFollowing: true,
       modelId: 'alpha/model',
       providerId: 'prov-1',
+      batchCount: 1,
     });
     expect(dialog.current()).toBeNull();
   });
@@ -108,6 +114,7 @@ describe('RewriteInPlaceDialogComponent', () => {
       includeFollowing: false,
       modelId: 'alpha/model',
       providerId: 'prov-1',
+      batchCount: 1,
     });
   });
 
@@ -142,6 +149,7 @@ describe('RewriteInPlaceDialogComponent', () => {
       includeFollowing: false,
       modelId: 'alpha/model',
       providerId: 'prov-1',
+      batchCount: 1,
     });
   });
 
@@ -187,7 +195,56 @@ describe('RewriteInPlaceDialogComponent', () => {
       includeFollowing: false,
       modelId: 'beta/model',
       providerId: 'prov-2',
+      batchCount: 1,
     });
+  });
+
+  it('offers a batch picker only when following sections exist and clamps it', async () => {
+    // No following section → no batch picker at all.
+    const none = open(1, '', 0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rip-batch')).toBeNull();
+    component.submit();
+    expect(await none).toMatchObject({ batchCount: 1 });
+
+    // Three following sections → batch 1..4.
+    const promise = open(4, '', 3);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rip-batch')).not.toBeNull();
+    expect(component.maxBatchCount()).toBe(4);
+    expect(component.batchCount()).toBe(1);
+
+    component.decBatch(); // already at the minimum
+    expect(component.batchCount()).toBe(1);
+    for (let i = 0; i < 10; i++) component.incBatch();
+    expect(component.batchCount()).toBe(4); // clamped at the maximum
+    component.decBatch();
+    expect(component.batchCount()).toBe(3);
+
+    component.submit();
+    expect(await promise).toMatchObject({ batchCount: 3 });
+  });
+
+  it('reads a typed batch size and clamps it into range', async () => {
+    const promise = open(4, '', 3);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('#rip-batch-count') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    component.onBatchInput({ target: { value: '99' } } as unknown as Event);
+    expect(component.batchCount()).toBe(4);
+    component.onBatchInput({ target: { value: '0' } } as unknown as Event);
+    expect(component.batchCount()).toBe(1);
+    component.onBatchInput({ target: { value: 'not-a-number' } } as unknown as Event);
+    expect(component.batchCount()).toBe(1);
+
+    component.onBatchInput({ target: { value: '2' } } as unknown as Event);
+    component.submit();
+    expect(await promise).toMatchObject({ batchCount: 2 });
   });
 
   it('cancel and Escape resolve null', async () => {

@@ -311,6 +311,7 @@ describe('ChatNodeComponent', () => {
     modelId = '',
     providerId = '',
     includes: { history?: boolean; content?: boolean; following?: boolean } = {},
+    batchCount = 1,
   ): void {
     rewriteInPlaceDialog.open.mockImplementation(async () =>
       specification == null ? null : {
@@ -320,6 +321,7 @@ describe('ChatNodeComponent', () => {
         includeFollowing: includes.following ?? true,
         modelId,
         providerId,
+        batchCount,
       },
     );
   }
@@ -3586,6 +3588,54 @@ describe('ChatNodeComponent', () => {
       expect(answer.previousVersionId).toBe('a1');
       expect(answer.content).toBe('Generated.');
       expect(chatService.nodes().find((n) => n.id === 'd1')!.parentId).toBe(answer.id);
+    });
+
+    it('batch mode rewrites this section and the requested following sections', async () => {
+      const q1 = node({ id: 'q1', content: 'Original direction' });
+      const a1 = node({
+        id: 'a1', chatId: 'chat-1', parentId: 'q1', role: 'assistant',
+        content: 'Chapter one', modelId: 'alpha/model',
+      });
+      const d1 = node({ id: 'd1', parentId: 'a1', role: 'user', content: 'Next direction' });
+      const a2 = node({
+        id: 'a2', parentId: 'd1', role: 'assistant', content: 'Chapter two',
+        modelId: 'alpha/model',
+      });
+      const d2 = node({ id: 'd2', parentId: 'a2', role: 'user', content: 'Third direction' });
+      const a3 = node({
+        id: 'a3', parentId: 'd2', role: 'assistant', content: 'Chapter three',
+        modelId: 'alpha/model',
+      });
+      await openChat([q1, a1, d1, a2, d2, a3]);
+      // Pin the active path (the in-thread tree the batch walks).
+      chatService.setActiveChild('q1', 'a1');
+      chatService.setActiveChild('a1', 'd1');
+      chatService.setActiveChild('d1', 'a2');
+      chatService.setActiveChild('a2', 'd2');
+      chatService.setActiveChild('d2', 'a3');
+      createFixture(a1);
+      // 2 = this section + the next following one (a2); a3 stays untouched.
+      rewriteInPlaceResolves('Shorten it.', '', '', {}, 2);
+
+      await component.regenerateInPlace();
+      fixture.detectChanges();
+
+      // The dialog got the number of FOLLOWING assistant sections (a2, a3).
+      expect(rewriteInPlaceDialog.open.mock.calls[0][0].batchLimit).toBe(2);
+
+      // a1 and a2 were versioned in place; a3 was not touched.
+      expect(chatService.nodes().find((n) => n.id === 'a1')!.isCurrent).toBe(false);
+      expect(chatService.nodes().find((n) => n.id === 'a2')!.isCurrent).toBe(false);
+      expect(chatService.nodes().find((n) => n.id === 'a3')!.isCurrent).toBe(true);
+      const newA1 = chatService.getChildren('q1').find((n) => n.role === 'assistant')!;
+      expect(newA1.previousVersionId).toBe('a1');
+      expect(newA1.content).toBe('Generated.');
+      const newA2 = chatService.getChildren('d1').find((n) => n.role === 'assistant')!;
+      expect(newA2.previousVersionId).toBe('a2');
+      expect(newA2.content).toBe('Generated.');
+
+      // The batch progress indicator was cleared afterwards.
+      expect(chatService.batchProgress()).toBeNull();
     });
 
     it('does nothing when the dialog is cancelled', async () => {

@@ -24,6 +24,12 @@ export interface RewriteInPlaceDialogState {
   providerId: string;
   /** How many following text(s) (children) the answer has. */
   followingCount: number;
+  /**
+   * How many FOLLOWING assistant sections exist after this one on the active
+   * path. The batch-repetition picker offers `1 + batchLimit` as its maximum
+   * (the current section plus that many following ones).
+   */
+  batchLimit: number;
   /** Text of the original prompt (user message) that produced this answer. */
   originalPrompt: string;
 }
@@ -42,6 +48,12 @@ export interface RewriteInPlaceResult {
   modelId: string;
   /** Provider of the chosen model, or '' when unknown. */
   providerId: string;
+  /**
+   * How many sections are rewritten in one batch: 1 rewrites only the current
+   * section, N rewrites it plus the next N-1 following assistant sections with
+   * the SAME settings (specification, send-along flags, model).
+   */
+  batchCount: number;
 }
 
 /**
@@ -51,6 +63,11 @@ export interface RewriteInPlaceResult {
  * Replaces the former adaptation of the generic confirm dialog: the rewrite
  * now uses the configured `structure.rewriteInPlace` prompt and an additional
  * specification, not an editable copy of the original prompt.
+ *
+ * BATCH MODE: the dialog also offers a number of batch repetitions. The
+ * caller rewrites the current assistant section + that many following
+ * assistant sections, applying the SAME settings to each of them (sequentially,
+ * in reading order).
  */
 @Injectable({ providedIn: 'root' })
 export class RewriteInPlaceDialogService {
@@ -73,6 +90,8 @@ export class RewriteInPlaceDialogService {
     modelId?: string;
     providerId?: string;
     followingCount?: number;
+    /** How many following assistant sections are available for a batch. */
+    batchLimit?: number;
     originalPrompt?: string;
   }): Promise<RewriteInPlaceResult | null> {
     return this.modal.open({
@@ -82,6 +101,7 @@ export class RewriteInPlaceDialogService {
       modelId: opts.modelId ?? '',
       providerId: opts.providerId ?? '',
       followingCount: opts.followingCount ?? 0,
+      batchLimit: opts.batchLimit ?? 0,
       originalPrompt: opts.originalPrompt ?? '',
     });
   }

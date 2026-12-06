@@ -126,6 +126,62 @@
   line-height: 1.35;
 }
 
+/* Batch repetitions — rewrite this section + the following ones the same way. */
+.rip-batch {
+  display: block;
+  margin: 0.3rem 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 8px;
+}
+
+.rip-batch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rip-batch-btn {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: 6px;
+  background: var(--input-bg, #fff);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rip-batch-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rip-batch-input {
+  width: 4.5rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: 6px;
+  background: var(--input-bg, #fff);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.rip-batch-total {
+  font-size: 0.8rem;
+  color: var(--text-muted, #666);
+}
+
+.rip-batch-hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  color: var(--text-muted, #666);
+  line-height: 1.35;
+}
+
 .rip-actions {
   display: flex;
   justify-content: flex-end;

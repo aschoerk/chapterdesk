@@ -38,12 +38,26 @@ export class RewriteInPlaceDialogComponent {
   readonly includeContent = signal(true);
   /** Send the following chapters so the rewrite keeps their details fitting. */
   readonly includeFollowing = signal(true);
+  /**
+   * Batch repetitions: 1 = rewrite only this section; N = rewrite this section
+   * plus the next N-1 following assistant sections with the SAME settings.
+   */
+  readonly batchCount = signal(1);
 
   /** Enabled models from the open dialog entry. */
   readonly models = computed(() => this.dialog.current()?.models ?? []);
 
   /** How many following text(s) this answer has. */
   readonly followingCount = computed(() => this.dialog.current()?.followingCount ?? 0);
+
+  /** How many following ASSISTANT sections are available for a batch. */
+  readonly batchLimit = computed(() => this.dialog.current()?.batchLimit ?? 0);
+
+  /** The maximum batch size: this section plus the following ones. */
+  readonly maxBatchCount = computed(() => 1 + this.batchLimit());
+
+  /** The batch picker is only meaningful when something follows. */
+  readonly canBatch = computed(() => this.batchLimit() > 0);
 
   /** The original prompt that produced this answer (may be empty). */
   readonly originalPrompt = computed(() => this.dialog.current()?.originalPrompt ?? '');
@@ -58,8 +72,34 @@ export class RewriteInPlaceDialogComponent {
       this.includeHistory.set(true);
       this.includeContent.set(true);
       this.includeFollowing.set(state.followingCount > 0);
+      // Every dialog starts in single-section mode; a batch is opt-in.
+      this.batchCount.set(1);
       this.applyModelSelection(state.modelId, state.providerId);
     });
+  }
+
+  /** Clamp a batch size to the available range (1 … 1 + following sections). */
+  private clampBatch(value: number): number {
+    const max = this.maxBatchCount();
+    if (!Number.isFinite(value)) return 1;
+    return Math.min(max, Math.max(1, Math.round(value)));
+  }
+
+  setBatchCount(value: number): void {
+    this.batchCount.set(this.clampBatch(value));
+  }
+
+  onBatchInput(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    this.setBatchCount(Number(input.value));
+  }
+
+  decBatch(): void {
+    this.setBatchCount(this.batchCount() - 1);
+  }
+
+  incBatch(): void {
+    this.setBatchCount(this.batchCount() + 1);
   }
 
   /** The dialog message: mentions the following texts when there are any. */
@@ -110,6 +150,7 @@ export class RewriteInPlaceDialogComponent {
       includeFollowing: this.followingCount() > 0 && this.includeFollowing(),
       modelId: this.modelId(),
       providerId: this.providerId(),
+      batchCount: this.clampBatch(this.batchCount()),
     });
   }
 

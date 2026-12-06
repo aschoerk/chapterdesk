@@ -497,6 +497,12 @@ export const EN = {
     rewriteIncludeFollowingHint:
       'The chapters after this one — the rewrite keeps their details fitting.',
     rewriteIncludeNoFollowing: 'This answer is the last one — nothing follows.',
+    rewriteBatchLabel: 'Batch repetitions',
+    rewriteBatchTitle: 'How many sections to rewrite: 1 = only this one',
+    rewriteBatchDec: 'Decrease batch repetitions',
+    rewriteBatchInc: 'Increase batch repetitions',
+    rewriteBatchHint:
+      '1 rewrites only this section. Higher numbers rewrite this section and that many following sections the same way, one after another.',
     rewriteModelLabel: 'Model',
     rewriteModelTitle:
       'Model that rewrites this answer (default: the one that created it)',

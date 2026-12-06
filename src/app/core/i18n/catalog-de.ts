@@ -503,6 +503,12 @@ export const DE: typeof EN = {
     rewriteIncludeFollowingHint:
       'Die Kapitel danach – ihre Details müssen weiter passen.',
     rewriteIncludeNoFollowing: 'Diese Antwort ist die letzte – es folgt nichts.',
+    rewriteBatchLabel: 'Stapel-Wiederholungen',
+    rewriteBatchTitle: 'Wie viele Abschnitte neu geschrieben werden: 1 = nur dieser',
+    rewriteBatchDec: 'Stapel-Wiederholungen verringern',
+    rewriteBatchInc: 'Stapel-Wiederholungen erhöhen',
+    rewriteBatchHint:
+      '1 schreibt nur diesen Abschnitt neu. Höhere Zahlen schreiben diesen Abschnitt und entsprechend viele folgende Kapitel auf die gleiche Weise neu – nacheinander.',
     rewriteModelLabel: 'Modell',
     rewriteModelTitle:
       'Modell, das diese Antwort neu schreibt (Standard: das, das sie erzeugt hat)',

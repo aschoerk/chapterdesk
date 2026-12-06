@@ -523,6 +523,8 @@ creation task (D8).
 | 10.3 | prompt sent with model A, answer rewritten in place with model B | **“Regenerate”** on that answer | the request goes to **model A** (the prompt's model); the fresh answer shows A — not the model the answer displayed |
 | 11.1 | a chapter with following text | footer **“Rewrite in place”** → dialog (shows “{n} following text(s)” + specification field) | only that chapter is replaced; following text remains and hangs under the **new** version |
 | 11.2 | chapter has `illustration-1` | **“Rewrite in place”** with the model producing a new image | fresh chapter shows **both** `illustration-1` (kept) and `illustration-2` (new) |
+| 11.3 | a chapter followed by two more chapters | **“Rewrite in place”**, untick history + following, **Batch repetitions = 3** → confirm | the current chapter and the next two are versioned in place one after another, each with the same specification; a third following chapter would stay untouched; progress shows “Repetition n of 3” |
+| 11.4 | batch of 3 running | press **Stop** during repetition 2 | repetition 1+2 stay (already rewritten), repetition 3 never starts, progress clears |
 
 ### 7.10 Use case 12 — send-prepend
 
