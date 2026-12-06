@@ -420,6 +420,29 @@ describe('ChatService edit ops (insert / remove / delete)', () => {
       expect(chat.getActiveChild(a0.id)?.id).toBe(kids[0].id);
     });
 
+    it('a new composer leaf inherits the LAST USER node’s model, not the chapter’s', async () => {
+      // A chapter can carry a different model than the direction that produced
+      // it (in-place rewrite / post-process, swapped regenerate). Continue /
+      // Multiple characters must keep writing with the author’s model.
+      chat.stopGeneration();
+      const q1 = await add({
+        parentId: null, role: 'user', content: 'Write the story',
+        modelId: 'user/model', providerId: 'user-prov',
+      });
+      const a1 = await add({
+        parentId: q1.id, role: 'assistant', content: 'Chapter',
+        modelId: 'rewrite/model', providerId: 'rewrite-prov',
+      });
+      chat.setActiveChild(null, q1.id);
+      chat.setActiveChild(q1.id, a1.id);
+
+      await chat.ensureDraftAtLeaf(chatId);
+
+      const draft = chat.getChildren(a1.id).find(n => chat.isDraftQuestion(n))!;
+      expect(draft.modelId).toBe('user/model');
+      expect(draft.providerId).toBe('user-prov');
+    });
+
     it('does NOT add a draft leaf under an empty assistant chapter whose only attachment is a non-image record', async () => {
       // A refused generation only attached text metadata (no image, no text):
       // nothing was produced, so no composer leaf either.
@@ -544,6 +567,49 @@ describe('ChatService edit ops (insert / remove / delete)', () => {
       // Nothing new hung under the user node (its existing answer stays alone).
       expect(chat.getChildren(t.u2.id).map(n => n.id)).toEqual(before);
       expect(chat.getChildren(t.u2.id).filter(n => chat.isDraftQuestion(n))).toHaveLength(0);
+    });
+
+    it('the batch composer leaf inherits the LAST USER node’s model, not the chapter’s', async () => {
+      chat.stopGeneration();
+      const q1 = await add({
+        parentId: null, role: 'user', content: 'Q1',
+        modelId: 'user/model', providerId: 'user-prov',
+      });
+      const a1 = await add({
+        parentId: q1.id, role: 'assistant', content: 'Chapter',
+        modelId: 'rewrite/model', providerId: 'rewrite-prov',
+      });
+      const q2 = await add({
+        parentId: a1.id, role: 'user', content: 'Q2',
+        modelId: 'user2/model', providerId: 'user2-prov',
+      });
+      const a2 = await add({
+        parentId: q2.id, role: 'assistant', content: 'Chapter 2',
+        modelId: 'rewrite/model', providerId: 'rewrite-prov',
+      });
+      chat.setActiveChild(null, q1.id);
+      chat.setActiveChild(q1.id, a1.id);
+      chat.setActiveChild(a1.id, q2.id);
+      chat.setActiveChild(q2.id, a2.id);
+
+      const leaf = await chat.ensureDraftUnderAnswer(chatId, a2.id);
+
+      expect(leaf?.modelId).toBe('user2/model');
+      expect(leaf?.providerId).toBe('user2-prov');
+    });
+
+    it('falls back to the chapter’s model when the history has no user direction', async () => {
+      chat.stopGeneration();
+      const greeting = await add({
+        parentId: null, role: 'assistant', content: 'Welcome',
+        modelId: 'greeting/model', providerId: 'greeting-prov',
+      });
+      chat.setActiveChild(null, greeting.id);
+
+      const leaf = await chat.ensureDraftUnderAnswer(chatId, greeting.id);
+
+      expect(leaf?.modelId).toBe('greeting/model');
+      expect(leaf?.providerId).toBe('greeting-prov');
     });
 
     it('hangs a composer under an image-only answered chapter', async () => {

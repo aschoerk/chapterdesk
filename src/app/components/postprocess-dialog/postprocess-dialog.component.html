@@ -1,0 +1,112 @@
+@if (dialog.current(); as d) {
+  <div
+    class="pp-backdrop"
+    (click)="onBackdrop($event)"
+    (mousedown)="onBackdropMousedown($event)"
+    (keydown)="onKey($event)"
+    tabindex="0"
+  >
+    <div
+      class="pp-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pp-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h3 id="pp-title">{{ i18n.t('node.postprocessTitle') }}</h3>
+      <p class="pp-target">{{ targetLabel() }}</p>
+      <p class="pp-hint">{{ i18n.t('node.postprocessHint') }}</p>
+
+      <!-- Where the instruction + model are SAVED: this story only, or the
+           global default in Settings → Generation tasks. -->
+      <div class="pp-scope">
+        <span class="pp-label">{{ i18n.t('node.postprocessScopeLabel') }}</span>
+        <label class="pp-scope-option">
+          <input type="radio" name="pp-scope" value="chat"
+                 [checked]="scope() === 'chat'"
+                 (change)="scope.set('chat')" />
+          <span>{{ i18n.t('node.postprocessScopeChat') }}</span>
+        </label>
+        <label class="pp-scope-option">
+          <input type="radio" name="pp-scope" value="global"
+                 [checked]="scope() === 'global'"
+                 (change)="scope.set('global')" />
+          <span>{{ i18n.t('node.postprocessScopeGlobal') }}</span>
+        </label>
+        <small class="pp-scope-hint">
+          {{ scope() === 'global'
+            ? i18n.t('node.postprocessScopeGlobalHint')
+            : i18n.t('node.postprocessScopeChatHint') }}
+        </small>
+      </div>
+
+      <label class="pp-field">
+        <span class="pp-label">{{ i18n.t('node.postprocessInstructionLabel') }}</span>
+        <textarea
+          rows="5"
+          [ngModel]="instruction()"
+          (ngModelChange)="instruction.set($event)"
+          [placeholder]="i18n.t('node.postprocessInstructionPh')"
+        ></textarea>
+      </label>
+
+      @if (!settingOnly()) {
+      <fieldset class="pp-include">
+        <legend>{{ i18n.t('node.postprocessIncludeLabel') }}</legend>
+
+        <label class="pp-include-option">
+          <input
+            type="checkbox"
+            [ngModel]="includeHistory()"
+            (ngModelChange)="includeHistory.set($event)"
+          />
+          <span class="pp-include-text">
+            <span class="pp-include-name">{{ i18n.t('node.postprocessIncludeHistory') }}</span>
+            <small class="pp-include-hint">{{ i18n.t('node.postprocessIncludeHistoryHint') }}</small>
+          </span>
+        </label>
+
+        <label class="pp-include-option">
+          <input
+            type="checkbox"
+            [ngModel]="includeFollowing()"
+            (ngModelChange)="includeFollowing.set($event)"
+          />
+          <span class="pp-include-text">
+            <span class="pp-include-name">{{ i18n.t('node.postprocessIncludeFollowing') }}</span>
+            <small class="pp-include-hint">{{ i18n.t('node.postprocessIncludeFollowingHint') }}</small>
+          </span>
+        </label>
+      </fieldset>
+      }
+
+      @if (models().length) {
+        <label class="pp-field pp-model">
+          <span class="pp-label">{{ i18n.t('node.postprocessModelLabel') }}</span>
+          <app-model-select
+            [models]="models()"
+            [value]="modelId()"
+            [title]="i18n.t('node.postprocessModelTitle')"
+            selectClass="pp-model-select"
+            (valueChange)="onModelChange($event)"
+          />
+        </label>
+      }
+
+      <div class="pp-actions">
+        <button class="btn" type="button" (click)="cancel()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button
+          class="btn primary"
+          type="button"
+          [disabled]="!canSubmit()"
+          [title]="canSubmit() ? '' : i18n.t('node.postprocessEmpty')"
+          (click)="submit()"
+        >
+          {{ settingOnly() ? i18n.t('common.save') : i18n.t('node.postprocessConfirm') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

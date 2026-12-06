@@ -31,6 +31,7 @@ import { PromptDefaultsService } from '../../core/prompts/prompt-defaults.servic
 import { MAX_COMPLETION_DIRECTIONS } from '../../core/util/helpers';
 import { ChatViewPrefsService } from '../../core/chat/chat-view-prefs.service';
 import { ChatElaborateService } from '../../core/dialogs/chat-elaborate.service';
+import { PostprocessService } from '../../core/dialogs/postprocess.service';
 import { ModelRecencyService } from '../../core/settings/model-recency.service';
 
 /** Thin aliases over the shared test-helpers factories. */
@@ -2121,6 +2122,30 @@ describe('ChatNodeComponent', () => {
       expect(answer!.content).toBe('Generated.');
     });
 
+    it('continues the story with the LAST USER node’s model, not the chapter’s', async () => {
+      // The chapter was rewritten with another model — Continue must keep
+      // writing with the model the author sent the direction with.
+      const q1 = node({ id: 'q1', content: 'Question', modelId: 'beta/model', providerId: 'prov-1' });
+      const a1 = node({
+        id: 'a1', chatId: 'chat-1', parentId: 'q1', role: 'assistant', content: 'Chapter',
+        modelId: 'alpha/model', providerId: 'prov-1',
+      });
+      await openChat([q1, a1]);
+      createFixture(a1);
+
+      await component.continueFromChapter();
+      fixture.detectChanges();
+
+      const direction = chatService.nodes().find(
+        (n) => n.role === 'user' && n.parentId === 'a1' && !!n.content?.trim()
+      )!;
+      expect(direction.modelId).toBe('beta/model');
+      const answer = chatService.nodes().find(
+        (n) => n.role === 'assistant' && n.parentId === direction.id
+      );
+      expect(answer?.modelId).toBe('beta/model');
+    });
+
     it('updates the chat title from the first line when the chat is still "New Chat"', async () => {
       const q1 = node({ id: 'q1', content: '' });
       await openChat([q1], 'chat-1', 'New Chat');
@@ -2229,6 +2254,26 @@ describe('ChatNodeComponent', () => {
       expect(component.isEditing()).toBe(false);
     });
 
+    it('continueDraft after editing the node saves the model chosen in the editor', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+      // The editor is open (the Continue button sits in its bottom bar): the
+      // user picked another model before pressing Continue.
+      await startEditing(q1);
+      component.branchModelId.set('beta/model');
+
+      await component.continueDraft();
+      fixture.detectChanges();
+
+      // The direction was filled with the Continue template AND carries the
+      // chosen model (the shortcut must not fall back to the default).
+      expect(chatService.nodes().find((n) => n.id === 'q1')?.content).toBe('continue');
+      expect(chatService.nodes().find((n) => n.id === 'q1')?.modelId).toBe('beta/model');
+      const answer = chatService.nodes().find((n) => n.role === 'assistant' && n.parentId === 'q1');
+      expect(answer?.modelId).toBe('beta/model');
+    });
+
     it('continueDraft uses the editable "Continue" template', async () => {
       const q1 = node({ id: 'q1', content: '' });
       await openChat([q1]);
@@ -2278,6 +2323,108 @@ describe('ChatNodeComponent', () => {
       expect(component.repeatCount()).toBe(20); // clamped at the maximum
     });
 
+    it('post-processes every finished repetition when the per-step switch is on', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+
+      const postprocess = TestBed.inject(PostprocessService);
+      vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+      const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+      component.repeatCount.set(2);
+      await component.continueDraft();
+      fixture.detectChanges();
+
+      // One revision pass per repetition, on that repetition's answer.
+      expect(step).toHaveBeenCalledTimes(2);
+      const answerIds = chatService.nodes()
+        .filter(n => n.role === 'assistant' && n.content === 'Generated.' && n.isCurrent)
+        .map(n => n.id);
+      expect(answerIds).toHaveLength(2);
+      expect(step.mock.calls.map(c => c[1]).sort()).toEqual(answerIds.sort());
+    });
+
+    it('does not post-process a batch when the per-step switch is off', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+
+      const postprocess = TestBed.inject(PostprocessService);
+      // Default state: the switch is OFF (nothing remembered).
+      expect(postprocess.autoEnabled()).toBe(false);
+      const step = vi.spyOn(postprocess, 'postprocessStep');
+
+      component.repeatCount.set(2);
+      await component.continueDraft();
+      fixture.detectChanges();
+
+      expect(step).not.toHaveBeenCalled();
+    });
+
+    it('a "Finish & stop" still post-processes the step that just finished', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+
+      const postprocess = TestBed.inject(PostprocessService);
+      vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+      const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+      // Press the REAL "Finish & stop" while the FIRST repetition streams.
+      const gates: Array<() => void> = [];
+      (runner.run as ReturnType<typeof vi.fn>).mockImplementation(
+        async (_build: unknown, opts?: { onChunk?: (c: unknown) => void }) => {
+          opts?.onChunk?.({ content: 'Generated.' });
+          await new Promise<void>(resolve => gates.push(resolve));
+          return { text: { status: 'ok', value: 'Generated.' } };
+        }
+      );
+      const flush = async () => {
+        for (let i = 0; i < 40; i++) await Promise.resolve();
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        for (let i = 0; i < 40; i++) await Promise.resolve();
+      };
+
+      component.repeatCount.set(3);
+      const batch = component.continueDraft();
+      await flush();
+      expect(gates).toHaveLength(1); // repetition 1 is streaming
+
+      chatService.requestGracefulStop();
+      gates.shift()!(); // the stream finishes normally — its result is kept
+      await flush();
+      await batch;
+
+      // Only repetition 1 ran — and it WAS revised before the batch ended.
+      expect(step).toHaveBeenCalledTimes(1);
+    });
+
+    it('a hard Stop skips the post-processing of the step', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+
+      const postprocess = TestBed.inject(PostprocessService);
+      vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+      const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+      // A hard Stop (aborted operation signal) lands during repetition 1.
+      let once = false;
+      (runner.run as ReturnType<typeof vi.fn>).mockImplementation(
+        async (_build: unknown, opts?: { onChunk?: (c: unknown) => void }) => {
+          opts?.onChunk?.({ content: 'Generated.' });
+          if (!once) { once = true; chatService.stopGeneration('chat-1'); }
+          return { text: { status: 'ok', value: 'Generated.' } };
+        }
+      );
+
+      component.repeatCount.set(2);
+      await component.continueDraft();
+
+      expect(step).not.toHaveBeenCalled();
+    });
+
     it('continueDraft with repeatCount>1 chains one "continue" send per leaf', async () => {
       const q1 = node({ id: 'q1', content: '' });
       await openChat([q1]);
@@ -2308,6 +2455,34 @@ describe('ChatNodeComponent', () => {
       expect(chatService.batchProgress()).toBeNull();
       expect(component.isLoading()).toBe(false);
       expect(component.pendingAction()).toBeNull();
+    });
+
+    it('the Continue batch writes (and saves) the model chosen in the editor', async () => {
+      const q1 = node({ id: 'q1', content: '' });
+      await openChat([q1]);
+      createFixture(q1);
+      await startEditing(q1);
+      component.branchModelId.set('beta/model');
+
+      component.repeatCount.set(2);
+      await component.continueDraft();
+      fixture.detectChanges();
+
+      const continues = chatService.nodes().filter(
+        (n) => n.role === 'user' && n.content === 'continue'
+      );
+      expect(continues).toHaveLength(2);
+      // Every batch step (direction + answer) carries the picked model.
+      for (const direction of continues) {
+        expect(direction.modelId).toBe('beta/model');
+      }
+      const answers = chatService.nodes().filter(
+        (n) => n.role === 'assistant' && n.content === 'Generated.' && n.isCurrent
+      );
+      expect(answers).toHaveLength(2);
+      for (const answer of answers) {
+        expect(answer.modelId).toBe('beta/model');
+      }
     });
 
     it('inserts a separate "complete the preceding message" direction when a repetition ends mid-sentence', async () => {
@@ -5484,6 +5659,19 @@ describe('ChatNodeComponent', () => {
       expect(component.resolvePreferredModelId(node({ content: 'Hi' }))).toBe('alpha/model');
     });
 
+    it('prefers the LAST USER node’s model for an unsent direction (never the chapter’s)', async () => {
+      const q1 = node({ id: 'q1', content: 'Question', modelId: 'beta/model' });
+      const a1 = node({
+        id: 'a1', chatId: 'chat-1', parentId: 'q1', role: 'assistant', content: 'Chapter',
+        modelId: 'alpha/model',
+      });
+      const draft = node({ id: 'd1', chatId: 'chat-1', parentId: 'a1', role: 'user', content: '' });
+      await openChat([q1, a1, draft]);
+      createFixture(draft);
+
+      expect(component.resolvePreferredModelId(draft)).toBe('beta/model');
+    });
+
     it('renderedHtml follows the node content', () => {
       createFixture(node({ content: '**Bold**' }));
       expect(component.renderedHtml()).toContain('Bold');
@@ -5890,6 +6078,7 @@ describe('ChatNodeComponent', () => {
         'Continue',
         'Multiple Characters',
         'Elaborate',
+        'Post-process…',
         'Set next read position here',
         'Mark this position (notice)',
         'Add notice to the marked text',
@@ -5917,10 +6106,26 @@ describe('ChatNodeComponent', () => {
       vi.restoreAllMocks();
     });
 
+    it('opens the post-processing dialog for the right-clicked assistant chapter', () => {
+      const a1 = node({
+        id: 'a1', chatId: 'chat-1', parentId: 'q1', role: 'assistant', content: 'Chapter',
+      });
+      createFixture(a1);
+      const postprocess = TestBed.inject(PostprocessService);
+      const openSpy = vi.spyOn(postprocess, 'openForNode').mockResolvedValue(undefined);
+
+      const item = component.ctxMenuItems().find((i) => i.label === 'Post-process…')!;
+      expect(item).toBeTruthy();
+      component.runCtxAction(item);
+
+      expect(openSpy).toHaveBeenCalledWith(a1);
+      vi.restoreAllMocks();
+    });
+
     it('disables the chapter authoring actions on an empty assistant chapter', () => {
       createFixture(node({ id: 'a1', role: 'assistant', content: '' }));
       const items = component.ctxMenuItems();
-      for (const label of ['Continue', 'Multiple Characters', 'Elaborate']) {
+      for (const label of ['Continue', 'Multiple Characters', 'Elaborate', 'Post-process…']) {
         expect(items.find((i) => i.label === label)?.disabled, label).toBe(true);
       }
     });

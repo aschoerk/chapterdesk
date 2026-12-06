@@ -317,6 +317,12 @@ export async function streamAnswerNode(
         // is the freshly created version, so drop the placeholder for good.
         if (answerId !== answerNode.id) {
           await chatService.discardNode(chatId, answerNode.id);
+          // The active child of the placement parent still pointed at the
+          // (now discarded) paint placeholder — discardNode removes that map
+          // entry, which would cut the versioned answer (and everything
+          // hanging below it) out of the active path. Re-point it at the
+          // version so the rewrite stays VISIBLE.
+          chatService.setActiveChild(parentNodeId, answerId);
         }
         // A versioned copy inherits the OLD answer's model binding; the model
         // that actually produced THIS text must be recorded instead.

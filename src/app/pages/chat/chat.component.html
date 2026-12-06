@@ -240,6 +240,28 @@
                 </svg>
                 <span class="btn-label">{{ isElaborating() ? i18n.t('chat.generating') : i18n.t('chat.elaborate') }}</span>
               </button>
+              <!-- Step post-processing switch: ON = every finished batch step
+                   (elaborated chapter, continue / multiple-characters
+                   repetition) is revised right after it was written — nothing
+                   runs at the end of the batch. -->
+              <button class="btn small toolbar-action"
+                      type="button"
+                      [class.active]="postprocessStepActive()"
+                      [attr.aria-pressed]="postprocessStepActive()"
+                      (click)="togglePostprocessStep()"
+                      [title]="postprocessStepAvailable()
+                        ? (postprocessStepActive() ? i18n.t('chat.postprocessStepOnTitle') : i18n.t('chat.postprocessStepOffTitle'))
+                        : i18n.t('node.postprocessAutoMissing')">
+                <!-- wand + spark (post-process each step) -->
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 20l10-10"/>
+                  <path d="M16.5 2.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>
+                  <path d="M8 5v2"/><path d="M7 6h2"/>
+                </svg>
+                <span class="btn-label">
+                  {{ i18n.t('chat.postprocessStep') }}@if (postprocessStepActive()) { ✓ }
+                </span>
+              </button>
               <button class="btn small toolbar-action" type="button"
                       (click)="openSearch()"
                       [title]="i18n.t('search.openTitle')">
@@ -503,6 +525,21 @@
                                     [value]="elaborateModelId()"
                                     (valueChange)="elaborateModelId.set($event)"
                                     [title]="i18n.t('chat.elaborateModelTitle')" />
+                </label>
+
+                <!-- Post-process every finished chapter IMMEDIATELY (a step
+                     pass, not a batch pass; remembered). Switching it on here
+                     also defines the instruction when there is none yet. A
+                     hard Stop skips it; "Finish & stop" still revises the
+                     chapter that just completed. -->
+                <label class="elaborate-field elaborate-stick"
+                       [title]="postprocessStepAvailable()
+                         ? i18n.t('chat.elaboratePostprocessTitle')
+                         : i18n.t('node.postprocessAutoMissing')">
+                  <input type="checkbox"
+                         [checked]="postprocessStepActive()"
+                         (change)="onPostprocessStepChange($event)" />
+                  <span>{{ i18n.t('chat.elaboratePostprocess') }}</span>
                 </label>
 
                 <!-- Chapter descriptions → temporary lore.

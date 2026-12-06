@@ -24,6 +24,7 @@ import {
 } from '../../core/llm/held-answer-stream';
 import { NodeActionState, type NodeActionKind } from './node-action-state';
 import type { EditorController } from './editor-controller';
+import { PostprocessService } from '../../core/dialogs/postprocess.service';
 
 /** Fallback for the editable `structure.completeMessage` prompt template. */
 export const COMPLETE_PRECEDING_MESSAGE_FALLBACK = 'complete the preceding message';
@@ -93,6 +94,8 @@ export class SendController {
   private readonly llmLog = inject(LlmLogService);
   private readonly i18n = inject(I18nService);
   private readonly toast = inject(ToastService);
+  /** Per-batch-step post-processing (revises each finished step in place). */
+  private readonly postprocess = inject(PostprocessService);
 
   private host: SendHost | null = null;
 
@@ -268,7 +271,14 @@ export class SendController {
       ? (this.promptDefaults.effective('structure.continue') || 'continue')
       : (this.promptDefaults.effective('structure.switchCharacters') || 'switch characters');
 
-    const modelId = chapter.modelId || host.resolvePreferredModelId(chapter);
+    // The writing model comes from the LAST USER node (the direction the story
+    // was written from), never from this chapter: a chapter can carry another
+    // model (rewrite / post-process in place, a swapped regenerate), and
+    // Continue must keep writing with the model the author picked.
+    const source = this.chatService.firstUserPromptAbove(chapter.id) ?? chapter;
+    const modelId = source.modelId
+      || chapter.modelId
+      || host.resolvePreferredModelId(chapter);
     const model = host.enabledModels().find(
       m => m.modelId === modelId || m.id === modelId,
     );
@@ -577,7 +587,12 @@ export class SendController {
     const chatId = this.chatService.currentChatId();
     if (!chatId) return;
 
-    const modelId = host.node().modelId || host.resolvePreferredModelId(host.node());
+    // A model chosen in the editor's listbox wins (and is persisted onto the
+    // direction node by the first step's persistQuestion), then the node's own
+    // model, then the preferences.
+    const modelId = host.editor.branchModelId()
+      || host.node().modelId
+      || host.resolvePreferredModelId(host.node());
     const model = host.enabledModels().find(
       m => m.modelId === modelId || m.id === modelId,
     );
@@ -625,6 +640,10 @@ export class SendController {
     );
     try {
       let current: HeldAnswerStream | null = null;
+      // The CURRENT version of the previous answer (it changes when the step
+      // is post-processed in place).
+      let currentAnswerId: string | null = null;
+      let currentIsCompletion = false;
       // A hard Stop (aborted operation signal) ends the batch IMMEDIATELY:
       // every between-step check sees it, and the signal is forwarded into each
       // held stream so a step that is still being prepared cannot issue a fresh
@@ -643,6 +662,12 @@ export class SendController {
         if (current) {
           await current.streamDone;
           await current.finalize(opSignal);
+          currentAnswerId = current.answerNodeId ?? currentAnswerId;
+          // STEP POST-PROCESSING (switch, set once): revise the step that just
+          // finished IMMEDIATELY. A HARD Stop skips it; a "Finish & stop"
+          // still applies it to the finished step before the loop ends.
+          const revisedId = await this.autoPostprocess(chatId, current, opSignal);
+          if (revisedId) currentAnswerId = revisedId;
           // Release the single-answer generation slot so the next composer leaf
           // can be hung below (draft housekeeping is skipped while a generation
           // is active). The drain of the previous tail happens later on the
@@ -669,13 +694,20 @@ export class SendController {
               break;
             }
             current = completion;
+            currentIsCompletion = true;
+            // The completion was finalized by runCompletionStep — the draft
+            // must hang under IT, not under the chapter before it.
+            currentAnswerId = completion.answerNodeId ?? currentAnswerId;
           }
           if (!current) break;
         }
 
         // Make sure the active path ends on an empty draft question to send on
-        // — hung under the previous (possibly freshly completed) answer.
-        const leaf = await this.ensureDraftLeaf(chatId, current?.answerNodeId);
+        // — hung under the previous (possibly freshly completed) answer. An
+        // UNFINISHED completion step has no id yet: fall back to the generic
+        // draft housekeeping (never the stale id of the step before it).
+        const prevAnswerId = current?.answerNodeId ? (currentAnswerId ?? current.answerNodeId) : null;
+        const leaf = await this.ensureDraftLeaf(chatId, prevAnswerId);
         if (!leaf) break;
 
         // The draft housekeeping above is async — a Stop / a "Finish & stop"
@@ -727,11 +759,20 @@ export class SendController {
           }
         }
         current = held;
+        currentIsCompletion = false;
       }
-      // Final iteration.
+      // Final iteration. A step that an earlier branch already finalized (a
+      // graceful stop / a missing draft leaf) was post-processed there too —
+      // only the still-open last repetition is processed here.
       if (current) {
+        const alreadyHandled = !!current.answerNodeId;
         await current.streamDone;
         await current.finalize(opSignal);
+        if (!alreadyHandled) {
+          currentAnswerId = current.answerNodeId ?? currentAnswerId;
+          const revisedId = await this.autoPostprocess(chatId, current, opSignal);
+          if (revisedId) currentAnswerId = revisedId;
+        }
         await current.drain(opSignal);
       }
     } catch (err: any) {
@@ -747,6 +788,25 @@ export class SendController {
       host.actions.loading.set(false);
       host.actions.pending.set(null);
     }
+  }
+
+  /**
+   * Revise a step that just finished, IMMEDIATELY (step post-processing, not a
+   * batch pass) while the switch is on. A HARD Stop skips it; a "Finish & stop"
+   * still applies it to the step that just completed. Returns the id of the
+   * NEW version (null when nothing ran).
+   */
+  private async autoPostprocess(
+    chatId: string,
+    held: HeldAnswerStream,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const answerId = held.answerNodeId;
+    if (!answerId || signal.aborted || !this.postprocess.autoEnabled()) return null;
+    // Finish this step's reveal first — the versioned node must not be
+    // repainted by the pacing tail.
+    await held.drain(signal);
+    return this.postprocess.postprocessStep(chatId, answerId, signal);
   }
 
   /**

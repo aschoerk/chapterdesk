@@ -35,6 +35,10 @@ const FLOW_CONTROLLERS: Partial<Record<UsecaseKind, FlowController>> = {
   'send-insert': sendInsert,
   'send-regenerate': sendRegenerate,
   'send-rewrite': sendRewrite,
+  // Post-processing reuses the rewrite controller: it versions the answer's
+  // text in place, keeping the following text attached. The controller picks
+  // the `structure.postprocess` prompt for this use case.
+  'send-postprocess': sendRewrite,
   'send-prepend': sendPrepend,
   'send-elaborate': sendElaborate,
   'send-chapter-descriptions': sendChapterDescriptions,

@@ -6,6 +6,7 @@ import {IllustrateDialogComponent} from './components/illustrate-dialog/illustra
 import {PrependDialogComponent} from './components/prepend-dialog/prepend-dialog.component';
 import {RewriteDialogComponent} from './components/rewrite-dialog/rewrite-dialog.component';
 import {RewriteInPlaceDialogComponent} from './components/rewrite-in-place-dialog/rewrite-in-place-dialog.component';
+import {PostprocessDialogComponent} from './components/postprocess-dialog/postprocess-dialog.component';
 import {NodeVersionDiffDialogComponent} from './components/node-version-diff-dialog/node-version-diff-dialog.component';
 import {ResendDialogComponent} from './components/resend-dialog/resend-dialog.component';
 import {CreateImageDialogComponent} from './components/create-image-dialog/create-image-dialog.component';
@@ -34,7 +35,7 @@ import {PromptDefaultsService} from './core/prompts/prompt-defaults.service';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, AppNavComponent, ConfirmDialogComponent, IllustrateDialogComponent, PrependDialogComponent, RewriteDialogComponent, RewriteInPlaceDialogComponent, NodeVersionDiffDialogComponent, ResendDialogComponent, CreateImageDialogComponent, ChapterDescriptionsDialogComponent, StoryConceptDialogComponent, ImageLightboxComponent, ChatImagePickerComponent, SetupWizardComponent, ToastHostComponent, ShortcutHelpComponent, NameReplaceDialogComponent, NameListDialogComponent, PacedReadIndicatorComponent, MarkNoteDialogComponent],
+  imports: [RouterOutlet, AppNavComponent, ConfirmDialogComponent, IllustrateDialogComponent, PrependDialogComponent, RewriteDialogComponent, RewriteInPlaceDialogComponent, PostprocessDialogComponent, NodeVersionDiffDialogComponent, ResendDialogComponent, CreateImageDialogComponent, ChapterDescriptionsDialogComponent, StoryConceptDialogComponent, ImageLightboxComponent, ChatImagePickerComponent, SetupWizardComponent, ToastHostComponent, ShortcutHelpComponent, NameReplaceDialogComponent, NameListDialogComponent, PacedReadIndicatorComponent, MarkNoteDialogComponent],
   styleUrl: './app.css',
   templateUrl: './app.html',
 })

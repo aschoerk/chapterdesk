@@ -122,7 +122,7 @@ describe('LLM orchestration — structural flows (branch / insert / regenerate /
   afterEach(() => vi.unstubAllGlobals());
 
   it('isFlowUsecase recognizes the structural kinds', () => {
-    for (const k of ['send-branch', 'send-insert', 'send-regenerate', 'send-rewrite', 'send-prepend', 'send-elaborate', 'send-chapter-descriptions', 'send-story-concept', 'structure-title', 'structure-overview', 'structure-heading', 'structure-headings', 'language-check']) {
+    for (const k of ['send-branch', 'send-insert', 'send-regenerate', 'send-rewrite', 'send-postprocess', 'send-prepend', 'send-elaborate', 'send-chapter-descriptions', 'send-story-concept', 'structure-title', 'structure-overview', 'structure-heading', 'structure-headings', 'language-check']) {
       expect(isFlowUsecase(k as never)).toBe(true);
     }
     expect(isFlowUsecase('append' as never)).toBe(false);
@@ -743,7 +743,115 @@ describe('LLM orchestration — structural flows (branch / insert / regenerate /
     expect(chatService.nodes().find(n => n.id === 'd1')!.parentId).toBe(answerId);
   });
 
-  it('send-rewrite: routes an image-GENERATION WRITE model to /images and re-attaches the picture', async () => {    // send-rewrite with an image-generation writing model: the chat
+  it('send-postprocess: revises the CURRENT text with the structure.postprocess prompt', async () => {
+    fetchMock.mockResolvedValueOnce(sseResponse(['Revised.']));
+    const chatService = await openChat([
+      makeNode({ id: 'q1', role: 'user', content: 'Original direction' }),
+      makeNode({ id: 'a1', parentId: 'q1', role: 'assistant', content: 'Old chapter text', isCurrent: true, modelId: 'alpha/model' }),
+      makeNode({ id: 'd1', parentId: 'a1', role: 'user', content: 'Next direction', isCurrent: true }),
+      makeNode({ id: 'a2', parentId: 'd1', role: 'assistant', content: 'Following chapter text', isCurrent: true })
+    ]);
+    const oldAnswer = chatService.nodes().find(n => n.id === 'a1')!;
+
+    // The post-processing use case must use the dedicated prompt default.
+    const prompts = TestBed.inject(PromptDefaultsService);
+    const effective = vi.spyOn(prompts, 'effective').mockReturnValue('CUSTOM POST-PROCESS PROMPT');
+
+    const runner = TestBed.inject(LlmFlowRunner);
+    const slots = await runner.run({
+      chat: api.chats[0],
+      node: oldAnswer,
+      usecase: 'send-postprocess',
+      vars: { specification: 'Tighten the prose.', followingText: 'Following chapter text' }
+    });
+
+    expect(effective.mock.calls.some(c => c[0] === 'structure.postprocess')).toBe(true);
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body) as {
+      messages: { role: string; content: string }[];
+    };
+    const lastUser = body.messages.filter(m => m.role === 'user').pop()!;
+    expect(lastUser.content).toContain('CUSTOM POST-PROCESS PROMPT');
+    expect(lastUser.content).toContain('Post-processing instruction:\nTighten the prose.');
+    expect(lastUser.content).toContain('Content to post-process:\nOld chapter text');
+    expect(lastUser.content).toContain('Following text the post-processed text must stay consistent with:');
+    // It is NOT the rewrite wording.
+    expect(lastUser.content).not.toContain('Content to rewrite:');
+
+    // The chapter is versioned in place, the following text stays attached.
+    const answerId = slots.flow!.value!.answerNodeId;
+    const answer = chatService.nodes().find(n => n.id === answerId)!;
+    expect(answer.content).toBe('Revised.');
+    expect(answer.previousVersionId).toBe('a1');
+    expect(chatService.nodes().find(n => n.id === 'd1')!.parentId).toBe(answerId);
+
+    // REGRESSION: the revised chapter must stay VISIBLE. The streamed answer
+    // first lands in a paint placeholder which is discarded afterwards — the
+    // active path of the placement parent must be re-pointed at the VERSION,
+    // otherwise the chapter (and everything below it) drops out of the tree /
+    // nav-bar even though the following steps continue.
+    expect(chatService.getActiveChildId('q1')).toBe(answerId);
+    const path = chatService.getActivePath().map(n => n.id);
+    expect(path.slice(0, 4)).toEqual(['q1', answerId, 'd1', 'a2']);
+  });
+
+  it('elaborate chain with post-processing: the NEXT chapter stays on the active path', async () => {
+    // Chapter 1 elaborated → post-processed (new version) → chapter 2
+    // elaborated. The second chapter must be visible in the story (active
+    // path), not an invisible orphan next to the revised chapter.
+    fetchMock
+      .mockResolvedValueOnce(sseResponse(['Chapter one text.']))
+      .mockResolvedValueOnce(sseResponse(['Revised chapter one.']))
+      .mockResolvedValueOnce(sseResponse(['Chapter two text.']));
+    const chatService = await openChat([
+      makeNode({ id: 'q0', role: 'user', content: 'Chapters' }),
+      makeNode({ id: 'a0', parentId: 'q0', role: 'assistant', content: 'Chapter 1: …\nChapter 2: …', isCurrent: true, modelId: 'alpha/model' })
+    ]);
+    const runner = TestBed.inject(LlmFlowRunner);
+    const chapterOneAnchor = chatService.nodes().find(n => n.id === 'a0')!;
+
+    // 1) elaborate chapter one
+    const run1 = await runner.runHeld({
+      chat: api.chats[0],
+      node: chapterOneAnchor,
+      usecase: 'send-elaborate',
+      vars: { content: 'elaborate on chapter 1', modelId: 'alpha/model', providerId: 'prov-1' }
+    });
+    await run1.streamDone;
+    const slots1 = await run1.finalize();
+    const chapterOneId = slots1.flow!.value!.answerNodeId;
+
+    // 2) post-process that chapter
+    const ppSlots = await runner.run({
+      chat: api.chats[0],
+      node: chatService.nodes().find(n => n.id === chapterOneId)!,
+      usecase: 'send-postprocess',
+      vars: { specification: 'Tighten the prose.' }
+    });
+    const revisedId = ppSlots.flow!.value!.answerNodeId;
+    expect(revisedId).not.toBe(chapterOneId);
+
+    // 3) elaborate chapter two, anchored at the REVISED chapter
+    const run2 = await runner.runHeld({
+      chat: api.chats[0],
+      node: chatService.nodes().find(n => n.id === revisedId)!,
+      usecase: 'send-elaborate',
+      vars: { content: 'elaborate on chapter 2', modelId: 'alpha/model', providerId: 'prov-1' }
+    });
+    await run2.streamDone;
+    const slots2 = await run2.finalize();
+    const chapterTwoId = slots2.flow!.value!.answerNodeId;
+
+    // Everything is chained AND visible.
+    const path = chatService.getActivePath().map(n => n.id);
+    expect(path).toContain(revisedId);
+    expect(path).toContain(chapterTwoId);
+    expect(path.indexOf(revisedId)).toBeLessThan(path.indexOf(chapterTwoId));
+    expect(chatService.nodes().find(n => n.id === chapterTwoId)!.parentId)
+      .toBe(run2.questionNodeId);
+  });
+
+  it('send-rewrite: routes an image-GENERATION WRITE model to /images and re-attaches the picture', async () => {
+    // send-rewrite with an image-generation writing model: the chat
     // completions attempt fails (model lives only on /images) → routed there
     // → the fresh answer carries the picture as an attachment.
     fetchMock

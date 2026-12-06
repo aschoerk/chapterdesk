@@ -214,6 +214,11 @@ export class UsecaseContextFactory {
     return this.prompts.rewriteInPlaceInstruction();
   }
 
+  /** The POST-PROCESSING (chapter text) instruction. */
+  postprocessInstruction(): string {
+    return this.prompts.postprocessInstruction();
+  }
+
   /** The story-scope instruction for the planning model. */
   illustrationScopeText(historyMode?: import('../types').UsecaseVars['historyMode'], historyNodes?: number): string {
     return this.prompts.illustrationScopeText(historyMode, historyNodes);

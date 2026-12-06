@@ -90,6 +90,11 @@ import { ModelEntry, ProviderConfig } from '../../../models/chat-config';
  *  send-rewrite      — delete only the answer (keep following text) and
  *                      stream a fresh answer that re-adopts the preserved
  *                      children.
+ *  send-postprocess  — revise the answer's CURRENT text with the
+ *                      `structure.postprocess` prompt + the post-processing
+ *                      instruction from the dialog (versions the answer in
+ *                      place, keeps the following text attached). Shares the
+ *                      `send-rewrite` text mode.
  *  send-prepend      — insert a director (user) node + streamed result
  *                      (assistant) BEFORE the current direction, adopting
  *                      the current node under the result.
@@ -134,6 +139,7 @@ export type UsecaseKind =
   | 'send-insert'
   | 'send-regenerate'
   | 'send-rewrite'
+  | 'send-postprocess'
   | 'send-prepend'
   | 'send-elaborate'
   | 'send-chapter-descriptions'

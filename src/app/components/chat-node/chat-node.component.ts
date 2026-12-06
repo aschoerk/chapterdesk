@@ -37,6 +37,7 @@ import { PrependDialogService } from '../../core/dialogs/prepend-dialog.service'
 import { NodeVersionDiffDialogService } from '../../core/dialogs/node-version-diff-dialog.service';
 import { ChapterDescriptionsDialogService } from '../../core/dialogs/chapter-descriptions-dialog.service';
 import { ChatElaborateService } from '../../core/dialogs/chat-elaborate.service';
+import { PostprocessService } from '../../core/dialogs/postprocess.service';
 import { IllustrateOptions } from '../../models/illustrate-options';
 import { LightboxService } from '../../core/dialogs/lightbox.service';
 import { LlmFlowRunner } from '../../core/llm/orchestration';
@@ -169,6 +170,8 @@ export class ChatNodeComponent implements OnDestroy {
   private readonly textActions = inject(TextActionsController);
   /** The elaborate dialog — anchored at THIS chapter when opened from its menu. */
   private readonly chatElaborate = inject(ChatElaborateService);
+  /** Post-processing of THIS chapter (assistant context-menu entry). */
+  private readonly postprocess = inject(PostprocessService);
 
   /** True while any action of this card runs (see `NodeActionState`). */
   readonly isLoading = this.actions.loading;
@@ -770,10 +773,12 @@ export class ChatNodeComponent implements OnDestroy {
   /**
    * Model shown in the question listbox:
    * 1. already-queried question → the LLM that produced its answer
-   * 2. else project.defaultModelId, if the chat belongs to a project
-   * 3. else defaultModelId of a topic that contains that project
-   * 4. else the configured "default" generation task model
-   * 5. else first enabled model (last-resort fallback)
+   * 2. else the LAST USER node's model (the writing model the author chose;
+   *    NEVER the model of a chapter, which may be a rewrite/post-process model)
+   * 3. else project.defaultModelId, if the chat belongs to a project
+   * 4. else defaultModelId of a topic that contains that project
+   * 5. else the configured "default" generation task model
+   * 6. else first enabled model (last-resort fallback)
    */
   resolvePreferredModelId(node: ChatNode): string {
     const models = this.enabledModels();
@@ -793,6 +798,14 @@ export class ChatNodeComponent implements OnDestroy {
       const fromAnswer = match(currentAssistant?.modelId);
       if (fromAnswer) return fromAnswer.modelId;
     }
+
+    // An unsent direction (composer leaf) inherits the model of the LAST USER
+    // node above it — the direction that produced this story — instead of the
+    // model of the chapter it hangs under, which may differ (an in-place
+    // rewrite/post-process or a swapped regenerate). Continue / Multiple
+    // characters must keep writing with the model the author picked.
+    const fromLastUser = match(this.chatService.firstUserPromptAbove(node.id)?.modelId);
+    if (fromLastUser) return fromLastUser.modelId;
 
     const chatId = node.chatId || this.chatService.currentChatId();
     const chat = this.chatService.chats().find(c => c.id === chatId);
@@ -1559,6 +1572,7 @@ export class ChatNodeComponent implements OnDestroy {
         continueChapter: () => void this.continueFromChapter(),
         switchCharactersChapter: () => void this.switchCharactersFromChapter(),
         elaborate: () => void this.elaborateThisChapter(),
+        postprocess: () => void this.postprocessThisChapter(),
       },
     });
   }
@@ -2456,6 +2470,37 @@ export class ChatNodeComponent implements OnDestroy {
     const n = this.node();
     if (n.role !== 'assistant' || !n.content?.trim()) return;
     this.chatElaborate.openElaborateDialog(n);
+  }
+
+  /** Chapter-scoped: open the post-processing dialog for THIS chapter. */
+  async postprocessThisChapter(): Promise<void> {
+    const n = this.node();
+    if (n.role !== 'assistant' || !n.content?.trim()) return;
+    await this.postprocess.openForNode(n);
+  }
+
+  /** The STEP post-processing switch — shown at the composer's batch controls
+   *  so it can be set ONCE and then revises every finished Continue /
+   *  Multiple-Characters step immediately. */
+  readonly postprocessStepActive = computed(() => this.postprocess.autoEnabled());
+
+  /** True when an instruction exists (otherwise switching on opens the
+   *  dialog to enter it). */
+  readonly postprocessStepAvailable = computed(() => this.postprocess.stepAvailable());
+
+  /** Flip the step switch (persisted; entering the instruction is part of the
+   *  first activation). */
+  onPostprocessStep(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const checked = input.checked;
+    if (checked && !this.postprocessStepAvailable()) {
+      // No instruction yet: revert the visual check and let the dialog decide
+      // (confirming it switches the step pass on).
+      input.checked = false;
+      void this.postprocess.toggleStep();
+      return;
+    }
+    this.postprocess.setStepActive(checked);
   }
 
   decRepeat(): void {

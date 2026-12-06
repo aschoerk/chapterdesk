@@ -1,0 +1,158 @@
+.pp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5vh 5vw;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.pp-dialog {
+  width: min(640px, 100%);
+  max-width: 94vw;
+  max-height: 88vh;
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: 12px;
+  background: var(--panel, #fff);
+  color: var(--text, #111);
+  border: 1px solid var(--border, #e5e5e5);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+}
+
+.pp-dialog h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.pp-target {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.pp-hint {
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted, #777);
+}
+
+.pp-field {
+  display: block;
+  margin-bottom: 0.9rem;
+}
+
+.pp-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted, #666);
+}
+
+.pp-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: 8px;
+  background: var(--input-bg, #fff);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.pp-model {
+  margin-bottom: 1.25rem;
+}
+
+/* Save scope: this story / all stories (Settings). */
+.pp-scope {
+  margin: 0 0 1rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 8px;
+}
+
+.pp-scope-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: 1rem;
+  font-size: 0.88rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pp-scope-option input {
+  accent-color: var(--accent, #2563eb);
+  cursor: pointer;
+}
+
+.pp-scope-hint {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-muted, #666);
+}
+
+/* The two "send along" checkboxes (history / following text). */
+.pp-include {
+  margin: 0.3rem 0 1rem;
+  padding: 0.6rem 0.9rem 0.4rem;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 8px;
+}
+
+.pp-include legend {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted, #666);
+  padding: 0 0.3rem;
+}
+
+.pp-include-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.3rem 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.pp-include-option input {
+  margin-top: 0.2rem;
+  accent-color: var(--accent, #2563eb);
+}
+
+.pp-include-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-include-name {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.pp-include-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted, #666);
+  line-height: 1.35;
+}
+
+.pp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

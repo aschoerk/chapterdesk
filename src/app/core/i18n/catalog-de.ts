@@ -219,6 +219,14 @@ export const DE: typeof EN = {
     headingsTitle: 'Überschrift für jedes Kapitel erzeugen',
     elaborate: 'Ausarbeiten',
     elaborateTitle: 'Kapitel ausarbeiten',
+    elaboratePostprocess: 'Jedes Kapitel nachbearbeiten',
+    elaboratePostprocessTitle:
+      'Jedes ausgearbeitete Kapitel direkt nachbearbeiten, sobald es geschrieben ist (pro Schritt — nicht einmal am Ende des Durchlaufs), mit der gemerkten Überarbeitungsanweisung. Ein harter Stopp überspringt die Nachbearbeitung; „Abschließen & stoppen“ bearbeitet das eben fertiggestellte Kapitel noch nach.',
+    postprocessStep: 'Schritte nachbearbeiten',
+    postprocessStepOnTitle:
+      'Ein: Jeder fertige Ausarbeiten-/Fortsetzen-/Figurenwechsel-Schritt wird direkt nach dem Schreiben überarbeitet, bevor der nächste Schritt beginnt. Klicken zum Ausschalten.',
+    postprocessStepOffTitle:
+      'Aus: Schritte werden so geschrieben, wie sie sind. Klicken, um jeden fertigen Schritt direkt nachzubearbeiten (beim ersten Mal wird die Anweisung abgefragt).',
     elaborateHint:
       'Die letzte Antwort beschreibt die Kapitel 1..n. Arbeiten Sie jedes gewählte Kapitel aus — optional aus der Sicht der genannten Figuren (durch Kommas getrennt).',
     elaborateFirst: 'Erstes Kapitel',
@@ -691,6 +699,37 @@ export const DE: typeof EN = {
     ctxContinue: 'Weiter',
     ctxSwitchCharacters: 'Mehrere Charaktere',
     ctxElaborate: 'Ausarbeiten',
+    ctxPostprocess: 'Nachbearbeiten…',
+    postprocessTitle: 'Kapitel nachbearbeiten',
+    postprocessHint:
+      'Das gewählte Modell überarbeitet diesen Text nach Ihrer Anweisung — z. B. Prosa straffen, ins Präteritum setzen, Wiederholungen entfernen. Anweisung + Modell werden pro Story oder global in Einstellungen → Generierungsaufgaben gespeichert. Das Kapitel wird an Ort und Stelle ersetzt: der bisherige Text bleibt als frühere Version erhalten, der folgende Text wird behalten.',
+    postprocessTargetOne: 'Ziel: dieses Kapitel (wird jetzt überarbeitet)',
+    postprocessTargetBatch: 'Ziel: die {{count}} Abschnitte dieses Durchlaufs',
+    postprocessTargetNone: 'Nur Einstellung — die Anweisung gilt für jeden fertigen Schritt, solange der Schalter an ist',
+    postprocessScopeLabel: 'Speichern für',
+    postprocessScopeChat: 'Diese Story',
+    postprocessScopeGlobal: 'Alle Stories (Einstellungen → Generierungsaufgaben)',
+    postprocessScopeChatHint:
+      'Wird nur für diese Story gespeichert. Andere Stories nutzen weiter den globalen Standard aus Einstellungen → Generierungsaufgaben.',
+    postprocessScopeGlobalHint:
+      'Wird als globaler Standard in Einstellungen → Generierungsaufgaben gespeichert. Diese Story übernimmt ihn (eine eigene Story-Einstellung wird entfernt).',
+    postprocessInstructionLabel: 'Überarbeitungsanweisung',
+    postprocessInstructionPh: 'z. B. Prosa straffen, Wiederholungen entfernen und die Satzanfänge variieren.',
+    postprocessIncludeLabel: 'Mitsenden',
+    postprocessIncludeHistory: 'Handlungsverlauf mitsenden',
+    postprocessIncludeHistoryHint: 'Den Story-Verlauf vor diesem Abschnitt mitsenden, damit die Überarbeitung zur etablierten Geschichte passt.',
+    postprocessIncludeFollowing: 'Folgetext mitsenden',
+    postprocessIncludeFollowingHint: 'Den Text nach diesem Abschnitt mitsenden, damit die Überarbeitung dessen Details weiter berücksichtigt.',
+    postprocessModelLabel: 'Modell',
+    postprocessModelTitle: 'Modell für die Nachbearbeitung',
+    postprocessConfirm: 'Nachbearbeiten',
+    postprocessEmpty: 'Geben Sie zuerst eine Überarbeitungsanweisung ein',
+    postprocessDone: '{{count}} Abschnitt(e) nachbearbeitet.',
+    postprocessAuto: 'Nachbearbeiten',
+    postprocessAutoTitle:
+      'Jeden fertigen Schritt dieses Durchlaufs direkt nachbearbeiten, sobald er geschrieben ist (nicht einmal am Ende) — mit der gemerkten Überarbeitungsanweisung. Ein harter Stopp überspringt die Nachbearbeitung; „Abschließen & stoppen“ bearbeitet den eben fertiggestellten Schritt noch nach.',
+    postprocessAutoMissing:
+      'Noch keine Überarbeitungsanweisung gesetzt — beim Einschalten öffnet sich der Dialog zum Festlegen (gilt ab dann für jeden fertigen Schritt).',
     ctxHeading: 'Überschrift hinzufügen',
     ctxRegenerate: 'Neu erzeugen',
     ctxRegenerateInPlace: 'Vor Ort neu schreiben',
@@ -1201,6 +1240,7 @@ export const DE: typeof EN = {
         'image-create': 'Bilderzeugung',
         'image-interpret': 'Bildinterpretation',
         'language-check': 'Sprachkorrektur',
+        postprocess: 'Nachbearbeitung',
         translate: 'Übersetzung',
       },
       hints: {
@@ -1218,6 +1258,8 @@ export const DE: typeof EN = {
           'Wird zur Beschreibung/Interpretation von Bildern verwendet. Das Modell muss Bildeingabe unterstützen.',
         'language-check':
           'Wird zur Prüfung der Grammatik/Orthografie von Schreibanweisungen verwendet und bietet eindeutige Umschreibungen. Das Modell muss ein JSON-Array mit 3 Zeichenketten ausgeben.',
+        postprocess:
+          'Standardmodell + Anweisung für die Nachbearbeitung (ein fertiges Kapitel an Ort und Stelle überarbeiten). Die Anweisung hier gilt für ALLE Stories; eine Story kann sie im Nachbearbeiten-Dialog überlagern. Beide leer lassen, um nur pro Story zu konfigurieren.',
         translate:
           'Standardmodell für die Seite „Deutsch → Englisch übersetzen“ (nur Google-Cloud- und Docker-Version). Leer lassen, um das Standardmodell zu verwenden.',
       },

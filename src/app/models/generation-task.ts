@@ -16,6 +16,7 @@ export type GenerationTaskKind =
   | 'image-create'    // text  -> image
   | 'image-interpret' // image -> text (describing what the image shows)
   | 'language-check' // direction / language correction (grammar + clarity)
+  | 'postprocess'     // post-processing instruction + model (batch steps / chapters)
   | 'translate';      // German -> English translator page (hosted builds only)
 
 export interface GenerationTaskConfig {
@@ -36,6 +37,7 @@ export const GENERATION_TASK_KINDS: GenerationTaskKind[] = [
   'image-create',
   'image-interpret',
   'language-check',
+  'postprocess',
   'translate'
 ];
 

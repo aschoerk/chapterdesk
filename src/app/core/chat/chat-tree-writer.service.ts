@@ -465,12 +465,13 @@ export class ChatTreeWriterService {
         return;
       }
 
+      const source = this.draftModelSource(leaf);
       const draft = await this.addNode(chatId, {
         parentId: leaf.id,
         role: 'user',
         content: '',
-        modelId: leaf.modelId || undefined,
-        providerId: leaf.providerId || undefined
+        modelId: source.modelId || undefined,
+        providerId: source.providerId || undefined
       });
       this.setActiveChild(leaf.id, draft.id);
     } finally {
@@ -554,6 +555,24 @@ export class ChatTreeWriterService {
     return this.runDraftExclusive(chatId, () => this.doEnsureDraftUnderAnswer(chatId, answerId, opts));
   }
 
+  /**
+   * The node whose recorded model a fresh composer leaf inherits.
+   *
+   * A composer leaf (Continue / Multiple characters, plain sends) inherits the
+   * model of the LAST USER node — the writing model the author actually chose
+   * for the story — and NOT the model recorded on the assistant chapter above
+   * it. A chapter can carry another model (rewrite / post-process in place, a
+   * regenerated answer with a swapped model, an adopted sibling version), and
+   * inheriting that would silently switch the story to a model the user never
+   * picked for writing.
+   *
+   * Falls back to the answered chapter itself when the history has no user
+   * direction (e.g. a chat that starts with a greeting).
+   */
+  private draftModelSource(answer: ChatNode): ChatNode {
+    return this.reader.firstUserPromptAbove(answer.id) ?? answer;
+  }
+
   private async doEnsureDraftUnderAnswer(
     chatId: string,
     answerId: string,
@@ -572,12 +591,13 @@ export class ChatTreeWriterService {
       return draft;
     }
 
+    const source = this.draftModelSource(answer);
     const created = await this.addNode(chatId, {
       parentId: answer.id,
       role: 'user',
       content: '',
-      modelId: answer.modelId || undefined,
-      providerId: answer.providerId || undefined
+      modelId: source.modelId || undefined,
+      providerId: source.providerId || undefined
     });
     this.setActiveChild(answer.id, created.id);
     return created;

@@ -373,6 +373,17 @@
                       (click)="incRepeat()"
                       [title]="i18n.t('node.repeatInc')">+</button>
             </div>
+            <!-- STEP post-processing: set once, then every finished
+                 repetition is revised IMMEDIATELY after it was written (not
+                 at the end of the batch). A hard Stop skips it; "Finish & stop"
+                 still revises the step that just completed. -->
+            <label class="pp-auto" [title]="i18n.t('node.postprocessAutoTitle')">
+              <input type="checkbox"
+                     [checked]="postprocessStepActive()"
+                     [disabled]="isLoading()"
+                     (change)="onPostprocessStep($event)" />
+              <span>{{ i18n.t('node.postprocessAuto') }}</span>
+            </label>
             <button class="btn small" type="button"
                     [disabled]="isLoading()"
                     (click)="continueDraft()"
@@ -893,6 +904,13 @@
                   (click)="incRepeat(); $event.stopPropagation()"
                   [title]="i18n.t('node.repeatInc')">+</button>
         </div>
+        <label class="pp-auto" [title]="i18n.t('node.postprocessAutoTitle')">
+          <input type="checkbox"
+                 [checked]="postprocessStepActive()"
+                 [disabled]="isLoading()"
+                 (change)="onPostprocessStep($event); $event.stopPropagation()" />
+          <span>{{ i18n.t('node.postprocessAuto') }}</span>
+        </label>
         <button class="btn-icon" type="button"
                 [disabled]="isLoading()"
                 (click)="continueDraft(); $event.stopPropagation()"

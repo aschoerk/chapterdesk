@@ -320,6 +320,13 @@ body.sidebar-resizing * {
   white-space: nowrap;
 }
 
+/* ON state of a toggle in the params bar (marks, step post-processing). */
+.params-tools .toolbar-action.active {
+  background: var(--accent-soft, rgba(59, 130, 246, 0.16));
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent-strong, #1d4ed8);
+}
+
 @container (max-width: 600px) {
   .params-tools .toolbar-action .btn-label {
     display: none;

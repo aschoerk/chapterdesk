@@ -86,6 +86,16 @@ export class ContextPromptBuilderService {
   }
 
   /**
+   * The POST-PROCESSING instruction (editable prompt default): orders the
+   * model to revise the attached chapter text according to the
+   * post-processing instruction from the dialog. The flow appends the
+   * instruction, the text to post-process and (optionally) the following text.
+   */
+  postprocessInstruction(): string {
+    return this.promptDefaults.effective('structure.postprocess', this.topicService.promptTopic);
+  }
+
+  /**
    * The story scope the pictures should cover, as a short instruction for the
    * PLANNING (text) model — so it knows exactly how many beats it derives
    * pictures for. This matters most in pure picture mode, where the derived

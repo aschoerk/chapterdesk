@@ -224,30 +224,40 @@ const sendRegenerate: FlowController = async env => {
 };
 
 /**
- * Compose the final user message of a REWRITE-IN-PLACE request:
- *   – the configured `structure.rewriteInPlace` instruction,
- *   – the additional specification from the dialog,
- *   – the current answer text (the content to rewrite; omitted when the user
- *     unchecked it),
- *   – the following text (when any and not unchecked), so the rewrite keeps
- *     the later events consistent just like the original did.
+ * Compose the final user message of a REWRITE-IN-PLACE / POST-PROCESSING
+ * request:
+ *   – the configured `structure.rewriteInPlace` (or, for the `send-postprocess`
+ *     use case, `structure.postprocess`) instruction,
+ *   – the additional specification / post-processing instruction from the
+ *     dialog,
+ *   – the current answer text (the content to rewrite / post-process; omitted
+ *     when the user unchecked it),
+ *   – the following text (when any and not unchecked), so the revised text
+ *     keeps the later events consistent just like the original did.
  * The story history itself travels as normal messages (see `sendRewrite`).
  */
 function rewriteInPlaceRequest(env: FlowEnv, answer: ChatNode): string {
+  const postprocess = env.cx.usecase === 'send-postprocess';
   const specification = (env.cx.vars.specification ?? '').trim();
   const includeContent = env.cx.vars.includeContent !== false;
   const following = env.cx.vars.includeFollowing === false
     ? ''
     : (env.cx.vars.followingText ?? '').trim();
-  const parts: string[] = [env.factory.rewriteInPlaceInstruction()];
-  parts.push(`Additional specification:\n${
+  const parts: string[] = [
+    postprocess ? env.factory.postprocessInstruction() : env.factory.rewriteInPlaceInstruction()
+  ];
+  parts.push(`${postprocess ? 'Post-processing instruction' : 'Additional specification'}:\n${
     specification || '(none — apply only the general rules above)'
   }`);
   if (includeContent) {
-    parts.push(`Content to rewrite:\n${(answer.content ?? '').trim()}`);
+    parts.push(`${postprocess ? 'Content to post-process' : 'Content to rewrite'}:\n${
+      (answer.content ?? '').trim()
+    }`);
   }
   if (following) {
-    parts.push(`Following text the rewrite must stay consistent with:\n${following}`);
+    parts.push(postprocess
+      ? `Following text the post-processed text must stay consistent with:\n${following}`
+      : `Following text the rewrite must stay consistent with:\n${following}`);
   }
   return parts.join('\n\n');
 }
@@ -265,6 +275,8 @@ function rewriteInPlaceRequest(env: FlowEnv, answer: ChatNode): string {
 //     specification and the following text, so the model rewrites the existing
 //     content instead of answering the question again. The history is sent as
 //     such (messages up to the original question).
+//     For the `send-postprocess` use case the same mode runs with the
+//     `structure.postprocess` prompt and the post-processing instruction.
 // ---------------------------------------------------------------------------
 const sendRewrite: FlowController = async env => {
   const node = env.cx.node;

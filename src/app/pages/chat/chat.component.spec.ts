@@ -25,8 +25,10 @@ import { NameReplaceDialogService } from '../../core/dialogs/name-replace-dialog
 import { chapterPlanRecord, parseStrictChapterPlan } from '../../core/llm/chapter-plan';
 import { isChatLoreNode } from '../../core/chat/chat-lore.service';
 import { SettingsService } from '../../core/settings/settings.service';
+import { GenerationSettingsService } from '../../core/settings/generation-settings.service';
 import { LlmOrchestratorService } from '../../core/llm/orchestration';
 import { ChatElaborateService } from '../../core/dialogs/chat-elaborate.service';
+import { PostprocessService } from '../../core/dialogs/postprocess.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { NodeClipboardService } from '../../core/clipboard/node-clipboard.service';
 import { NodeEditSession } from '../../core/chat/node-edit-session';
@@ -62,6 +64,10 @@ describe('Chat', () => {
     localStorage.removeItem('chat.scrollByChatId');
     localStorage.removeItem('chat.generationTasks');
     localStorage.removeItem('chat-client.elaborate.byChatId');
+    // Post-processing switch + per-story config must never leak between tests
+    // (the service reads them when it is constructed).
+    localStorage.removeItem('chat.postprocess.step.v1');
+    localStorage.removeItem('chat-client.postprocess.byChatId');
     // The component constructor/effects read persisted nav-bar height — clear
     // the legacy key and every per-chat key BEFORE createComponent so each
     // test starts with the default (null) handling.
@@ -776,6 +782,192 @@ describe('Chat', () => {
     expect(component.elaboratePlanChapters()).toBe(1);
     component.setPlanChapters('abc' as unknown as number);
     expect(component.elaboratePlanChapters()).toBe(1);
+  });
+
+  it('the toolbar post-processing entry is a STEP switch, not a batch pass', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+
+    // OFF by default, and nothing was ever revised at the END of the batch.
+    expect(component.postprocessStep()).toBe(false);
+    expect(component.postprocessStepActive()).toBe(false);
+
+    // Switching it on without an instruction first enters the instruction.
+    const dialogOpen = vi.spyOn(postprocess['dialog'], 'open').mockResolvedValue({
+      instruction: 'Tighten.',
+      includeHistory: false,
+      includeFollowing: false,
+      modelId: 'alpha/model',
+      providerId: 'prov-1',
+    } as never);
+    component.togglePostprocessStep();
+    await fixture.whenStable();
+
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect(component.postprocessStepActive()).toBe(true);
+
+    // A second click switches it straight off again.
+    component.togglePostprocessStep();
+    await fixture.whenStable();
+    expect(component.postprocessStepActive()).toBe(false);
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the next elaborated chapter ON THE ACTIVE PATH after a real post-processing pass', async () => {
+    // REGRESSION: the revised chapter used to vanish from the active path
+    // (tree / nav bar) after post-processing, so the NEXT chapter was written
+    // into a node that no view showed. This drives the REAL send-postprocess
+    // flow between the two elaborations.
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+    TestBed.inject(GenerationSettingsService).update('postprocess', {
+      providerId: 'prov-1',
+      modelId: 'alpha/model',
+      prompt: 'Tighten the prose.',
+    });
+    postprocess.setStepActive(true);
+    expect(postprocess.autoEnabled()).toBe(true);
+
+    orch.completion.mockClear();
+    component.elaborateFirst.set(1);
+    component.elaborateLast.set(2);
+    component.elaborateNames.set('');
+    await component.confirmElaborate();
+
+    // 1 elaboration + 1 revision + 1 elaboration + 1 revision.
+    expect(orch.completion).toHaveBeenCalledTimes(4);
+
+    const nodes = chatService.nodes();
+    const questions = nodes.filter(
+      n => n.role === 'user' && (n.content ?? '').startsWith('elaborate on chapter'),
+    );
+    expect(questions).toHaveLength(2);
+    const [q1, q2] = questions.sort((a, b) => (a.content ?? '').localeCompare(b.content ?? ''));
+
+    // The CURRENT answer of each chapter (the post-processed version).
+    const answerOf = (questionId: string) => chatService.getChildren(questionId)
+      .find(n => n.role === 'assistant' && n.isCurrent)!;
+    const a1 = answerOf(q1.id);
+    const a2 = answerOf(q2.id);
+    expect(a1).toBeDefined();
+    expect(a2).toBeDefined();
+    // The revised chapter really is a NEW version of the written one.
+    expect(a1.previousVersionId).toBeDefined();
+
+    // Chapter 2 is anchored at the REVISED chapter 1 — not at its retired
+    // version (that was the bug: the chapter became an invisible orphan).
+    expect(q2.parentId).toBe(a1.id);
+
+    // … and the whole chain is on the active path (tree + nav bar).
+    const path = chatService.getActivePath();
+    const ids = path.map(n => n.id);
+    expect(ids.slice(0, 2)).toEqual(['q0', 'a0']);
+    expect(ids).toContain(q1.id);
+    expect(ids).toContain(a1.id);
+    expect(ids).toContain(q2.id);
+    expect(ids).toContain(a2.id);
+    expect(ids.indexOf(a1.id)).toBeLessThan(ids.indexOf(q2.id));
+    expect(ids.indexOf(q2.id)).toBeLessThan(ids.indexOf(a2.id));
+    // Nothing retired may appear in the reading path.
+    expect(path.every(n => n.isCurrent !== false)).toBe(true);
+
+    postprocess.setStepActive(false);
+  });
+
+  it('post-processes every elaborated chapter when the per-step switch is on', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+    vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+    const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+    orch.completion.mockClear();
+    component.elaborateFirst.set(1);
+    component.elaborateLast.set(2);
+    component.elaborateNames.set('');
+    await component.confirmElaborate();
+
+    // Two chapters → two revision passes, each on a DISTINCT chapter answer.
+    expect(step).toHaveBeenCalledTimes(2);
+    const ids = step.mock.calls.map(c => c[1]);
+    expect(new Set(ids).size).toBe(2);
+    for (const id of ids) {
+      const n = chatService.nodes().find(x => x.id === id);
+      expect(n?.role).toBe('assistant');
+      expect(n?.content).toBe('Generated answer.');
+    }
+  });
+
+  it('does not post-process elaborated chapters when the switch is off', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+    // Default state: nothing remembered → the switch is OFF.
+    expect(postprocess.autoEnabled()).toBe(false);
+    const step = vi.spyOn(postprocess, 'postprocessStep');
+
+    orch.completion.mockClear();
+    component.elaborateFirst.set(1);
+    component.elaborateLast.set(2);
+    component.elaborateNames.set('');
+    await component.confirmElaborate();
+
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('a "Finish & stop" still post-processes the chapter that just finished', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+    vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+    const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+    // Press the real "Finish & stop" while chapter 1 streams: the chapter is
+    // finished, saved AND revised; chapter 2 never starts.
+    let once = false;
+    orch.completion.mockImplementation(async (
+      _cx: unknown,
+      _req: unknown,
+      opts?: { onChunk?: (c: { content: string }) => void },
+    ) => {
+      opts?.onChunk?.({ content: 'Generated answer.' });
+      if (!once) { once = true; chatService.requestGracefulStop(); }
+      return { text: { status: 'ok', value: 'Generated answer.' } };
+    });
+
+    component.elaborateFirst.set(1);
+    component.elaborateLast.set(2);
+    component.elaborateNames.set('');
+    await component.confirmElaborate();
+
+    expect(step).toHaveBeenCalledTimes(1);
+    const chapters = chatService.nodes().filter(
+      n => n.role === 'user' && n.content?.startsWith('elaborate on chapter'),
+    );
+    expect(chapters).toHaveLength(1);
+  });
+
+  it('a hard Stop skips the post-processing of the chapter', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+    vi.spyOn(postprocess, 'autoEnabled').mockReturnValue(true);
+    const step = vi.spyOn(postprocess, 'postprocessStep').mockResolvedValue(null);
+
+    let once = false;
+    orch.completion.mockImplementation(async (
+      _cx: unknown,
+      _req: unknown,
+      opts?: { onChunk?: (c: { content: string }) => void },
+    ) => {
+      opts?.onChunk?.({ content: 'Generated answer.' });
+      if (!once) { once = true; chatService.stopGeneration('chat-1'); }
+      return { text: { status: 'ok', value: 'Generated answer.' } };
+    });
+
+    component.elaborateFirst.set(1);
+    component.elaborateLast.set(2);
+    component.elaborateNames.set('');
+    await component.confirmElaborate();
+
+    expect(step).not.toHaveBeenCalled();
   });
 
   it('offers a SECOND outline of the chat even when its plan record was lost', async () => {

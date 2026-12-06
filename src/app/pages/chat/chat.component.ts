@@ -30,6 +30,7 @@ import { ChatNavSelectionService } from '../../core/chat/chat-nav-selection.serv
 import { ChatLayoutPrefsService } from '../../core/chat/chat-layout-prefs.service';
 import { ChatElaborateDialogService } from '../../core/dialogs/chat-elaborate-dialog.service';
 import { ChatElaborateService, type ChatElaborateActions } from '../../core/dialogs/chat-elaborate.service';
+import { PostprocessService } from '../../core/dialogs/postprocess.service';
 import { ToastService } from '../../core/toast/toast.service';
 import {
   ChatNavMenuService,
@@ -88,6 +89,8 @@ export class ChatComponent implements
   private readonly layoutPrefs = inject(ChatLayoutPrefsService);
   private readonly elaborateDialog = inject(ChatElaborateDialogService);
   private readonly elaborateService = inject(ChatElaborateService);
+  /** Global post-processing of the last batch creation (toolbar entry). */
+  private readonly postprocessService = inject(PostprocessService);
   private readonly toast = inject(ToastService);
   /** Navbar clipboard/branch operations — the page delegates to it below. */
   private readonly navActions = inject(ChatNavActionsService);
@@ -1171,6 +1174,46 @@ export class ChatComponent implements
   /** Confirm the dialog and run the sequential elaborations. */
   confirmElaborate(): Promise<void> {
     return this.elaborateService.confirmElaborate();
+  }
+
+  // ------------------------------------------------------------------
+  // Step post-processing — revise every finished batch step immediately
+  // ------------------------------------------------------------------
+  // The switch is NOT a batch pass: nothing runs at the end of a batch. While
+  // it is ON, a finished elaborate / continue / multiple-characters step is
+  // revised right after it was written, before the next step starts.
+
+  /** The step switch (also shown in the Elaborate dialog and at the
+   *  composer's batch controls; remembered). */
+  readonly postprocessStep = this.postprocessService.stepActive;
+
+  /** The switch needs a remembered instruction — entering it is part of the
+   *  first activation. */
+  readonly postprocessStepAvailable = computed(() => this.postprocessService.stepAvailable());
+
+  /** True while a step revision can actually run. */
+  readonly postprocessStepActive = computed(() => this.postprocessService.autoEnabled());
+
+  /**
+   * Flip the step switch. Switching ON without a remembered instruction first
+   * opens the dialog so the instruction/model can be entered.
+   */
+  togglePostprocessStep(): void {
+    void this.postprocessService.toggleStep();
+  }
+
+  /** Checkbox handler (Elaborate dialog). */
+  onPostprocessStepChange(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const checked = input.checked;
+    if (checked && !this.postprocessStepAvailable()) {
+      // Entering the instruction is part of switching it on; the dialog
+      // switches it on when confirmed.
+      input.checked = false;
+      void this.postprocessService.toggleStep();
+      return;
+    }
+    this.postprocessService.setStepActive(checked);
   }
 
   /** Resolve the model+provider for an authoring task, or null if unset/unknown. */

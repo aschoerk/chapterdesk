@@ -57,6 +57,32 @@ a numbered item) and every entry to carry a real description.
     beyond the chosen count. One **Stop** cancels the remaining repetitions;
     the running one is finished and kept.
 
+!!! tip "Post-processing — revise chapters without asking for a rewrite"
+    A chapter's menu offers **Post-process…** (revises that chapter right away).
+    The dialog carries one **Post-processing instruction** (e.g. "tighten the
+    prose, remove repetitions and vary the sentence openings") and a **Model**
+    picker; **Include history** and **Include following** are optional and both
+    start OFF. The text is revised in place and stored as a **new version**, so
+    the previous text stays available under **Prior versions**.
+
+    The instruction + model are **configuration**, not a one-off: the dialog's
+    **Save for** switch stores them either **for this story** (its own setting,
+    other stories unaffected) or **for all stories** — the latter is the same
+    setting as the **Post-processing** card in **Settings → Generation tasks**
+    (model + instruction), so both places edit one value. A story that has its
+    own setting uses it; otherwise it inherits the Settings default.
+
+!!! tip "Post-process every step automatically (step post-processing)"
+    Once an instruction exists (per story or in Settings), the **Post-process
+    steps** button beside **Elaborate** (also a checkbox in the Elaborate dialog
+    and at the composer's Continue / Multiple Characters controls) switches a
+    per-step pass ON or OFF once: while it is on, **every finished step is
+    revised immediately after it was written** — chapter by chapter /
+    repetition by repetition, not in one pass at the end of the batch. It costs
+    one extra model call per step. A hard **Stop** skips the revision of the
+    step being written; **Finish & stop** still revises the step that just
+    completed and then ends the batch.
+
 ## Step 2 — use it in the Elaborate dialog
 
 **Elaborate** → **Chapter descriptions → lore** is already on whenever the story

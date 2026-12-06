@@ -62,7 +62,7 @@ const IMAGE_USECASES = new Set<string>([
 const TEXT_ANSWER_USECASES = new Set<string>([
   'append', 'append-with-images',
   'send-branch', 'send-insert', 'send-regenerate', 'send-rewrite',
-  'send-prepend', 'send-elaborate',
+  'send-postprocess', 'send-prepend', 'send-elaborate',
 ]);
 
 /**

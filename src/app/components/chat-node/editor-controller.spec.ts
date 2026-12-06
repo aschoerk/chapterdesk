@@ -171,8 +171,71 @@ describe('EditorController', () => {
     expect(editor.editDismissed()).toBe(true);
   });
 
-  it('decRepeat / incRepeat clamp the batch size to 1..20', async () => {
+  it('continueDraft keeps the model chosen in the editor (and sends it)', async () => {
     await open();
+    // The composer leaf the Continue shortcut acts on.
+    const draft = chatService.nodes().find(n => chatService.isDraftQuestion(n))!;
+    const sendDraft = vi.fn(async () => undefined);
+    editor.bind({
+      ...host,
+      node: () => draft,
+      isUnsentQuestion: () => true,
+      sendDraft,
+    });
+    editor.openDraft(draft);
+    expect(editor.branchModelId()).toBe('alpha/model');
+    editor.branchModelId.set('beta/model');
+
+    await editor.continueDraft();
+
+    // The pick survives the shortcut — the send persists it onto the direction.
+    expect(editor.branchModelId()).toBe('beta/model');
+    expect(sendDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('continueDraft keeps the chosen model for a batch (repeatCount > 1)', async () => {
+    await open();
+    const draft = chatService.nodes().find(n => chatService.isDraftQuestion(n))!;
+    const runDirectionBatch = vi.fn(async () => undefined);
+    editor.bind({
+      ...host,
+      node: () => draft,
+      isUnsentQuestion: () => true,
+      runDirectionBatch,
+    });
+    editor.openDraft(draft);
+    editor.branchModelId.set('beta/model');
+    editor.repeatCount.set(3);
+
+    await editor.continueDraft();
+
+    expect(editor.branchModelId()).toBe('beta/model');
+    expect(runDirectionBatch).toHaveBeenCalledWith('continue', 3);
+  });
+
+  it('a pick made for ANOTHER node is not reused (Continue re-seeds from the node)', async () => {
+    await open();
+    const draft = chatService.nodes().find(n => chatService.isDraftQuestion(n))!;
+    // A stale pick for a different node (its editor was closed).
+    editor.openDraft(node);
+    editor.branchModelId.set('beta/model');
+    editor.closeEditor();
+
+    const sendDraft = vi.fn(async () => undefined);
+    editor.bind({
+      ...host,
+      node: () => draft,
+      isUnsentQuestion: () => true,
+      sendDraft,
+    });
+
+    await editor.continueDraft();
+
+    expect(editor.branchModelId()).toBe('alpha/model');
+    expect(sendDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('decRepeat / incRepeat clamp the batch size to 1..20', async () => {    await open();
     for (let i = 0; i < 30; i++) editor.incRepeat();
     expect(editor.repeatCount()).toBe(20);
     for (let i = 0; i < 30; i++) editor.decRepeat();

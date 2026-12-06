@@ -13,6 +13,7 @@ import { ToastService } from '../toast/toast.service';
 import { I18nService } from '../i18n/i18n.service';
 import { isSentenceComplete, MAX_COMPLETION_DIRECTIONS } from '../util/helpers';
 import { ChatElaborateDialogService } from './chat-elaborate-dialog.service';
+import { PostprocessService } from './postprocess.service';
 
 /**
  * The elaborate-dialog entry points the chat page exposes to its template and
@@ -38,6 +39,8 @@ export interface ChatElaborateActions {
 @Injectable({ providedIn: 'root' })
 export class ChatElaborateService implements ChatElaborateActions {
   private readonly dialog = inject(ChatElaborateDialogService);
+  /** Per-batch-step post-processing (revises each finished chapter in place). */
+  private readonly postprocess = inject(PostprocessService);
   private readonly chatService = inject(ChatService);
   private readonly llmRunner = inject(LlmUseCaseRunner);
   private readonly promptDefaults = inject(PromptDefaultsService);
@@ -330,6 +333,52 @@ export class ChatElaborateService implements ChatElaborateActions {
       }, { onHeadChange: id => this.chatService.setPresentedNode(id, chatId) });
 
       let parentId: string | null = anchor.id;
+      // The id the chain continues from (the CURRENT version of the previous
+      // answer — it changes when a step is post-processed in place).
+      let currentAnswerId: string | null = null;
+      let currentIsChapter = true;
+      // STEP post-processing (switch, set once): revise each chapter RIGHT
+      // after it was written — not at the end of the chain.
+      const ppEnabled = this.postprocess.autoEnabled();
+      /**
+       * Finalize a finished step and — when it is a chapter and the per-step
+       * switch is on — revise that chapter BEFORE the next one is started, so
+       * the chain continues from the revised text. A HARD Stop skips the
+       * revision; a "Finish & stop" still applies it to the chapter that just
+       * completed.
+       *
+       * IDEMPOTENT per run: the completion branch re-enters the loop with the
+       * SAME `current` run, and `run.answerNodeId` then already holds the
+       * PRE-revision id — treating that as "already done" anchored the next
+       * chapter under the RETIRED version, which cut it out of the story. The
+       * result (continuation id + whether it was revised) is cached per run.
+       */
+      const finalized = new Map<HeldRun, { id: string | null; revised: boolean }>();
+      const finalizeStep = async (
+        run: HeldRun,
+        isChapter: boolean,
+      ): Promise<{ id: string | null; revised: boolean }> => {
+        const done = finalized.get(run);
+        if (done) return done;
+        await run.streamDone;
+        await run.finalize(opSignal);
+        const id = run.answerNodeId;
+        let revised = false;
+        let result = id;
+        if (isChapter && id && ppEnabled && !opSignal.aborted) {
+          // Finish this chapter's reveal first — the versioned node must not be
+          // repainted by the pacing tail.
+          await run.drain(opSignal);
+          const replaced = await this.postprocess.postprocessStep(chatId, id, opSignal);
+          if (replaced) {
+            revised = true;
+            result = replaced;
+          }
+        }
+        const entry = { id: result, revised };
+        finalized.set(run, entry);
+        return entry;
+      };
       const startStep = async (
         prompt: string,
         loreExtra: string,
@@ -373,9 +422,16 @@ export class ChatElaborateService implements ChatElaborateActions {
         // Wait for the current chapter's LLM to STOP, then finalize it — the
         // data model is complete from here on, so the NEXT chapter's context
         // (built when it is prefetched) is correct.
-        await current.streamDone;
-        await current.finalize(opSignal);
-        parentId = current.answerNodeId ?? parentId;
+        const prevRun: HeldRun | undefined = current;
+        // Finalizing/revision is cached per run, so re-entering the loop with
+        // the same `current` reuses the REVISED id (never the retired one).
+        const step = await finalizeStep(current, currentIsChapter);
+        const revised = step.revised;
+        currentAnswerId = step.id ?? currentAnswerId;
+        parentId = currentAnswerId ?? parentId;
+        // A revised chapter's node carries its final text already; the reveal
+        // override keyed by the retired id is no longer needed.
+        const prev = revised ? undefined : prevRun;
         // Graceful / hard stop: drain the current tail, then stop the chain.
         if (stopped()) {
           await current.drain(opSignal);
@@ -396,11 +452,11 @@ export class ChatElaborateService implements ChatElaborateActions {
             if (stopped()) break;
             // Each attempt is anchored under the previous answer (the chapter
             // itself, then the preceding completion).
-            parentId = current.answerNodeId ?? parentId;
+            parentId = currentAnswerId ?? parentId;
             const completion = await startStep(
               prompts[i].prompt,
               prompts[i].loreExtra,
-              current,
+              prev,
             );
             // A Stop / "Finish & stop" that landed while the completion was
             // being prepared ends the chain with the previous answer.
@@ -419,8 +475,10 @@ export class ChatElaborateService implements ChatElaborateActions {
             }
             await completion.streamDone;
             await completion.finalize(opSignal);
-            parentId = completion.answerNodeId ?? parentId;
+            currentAnswerId = completion.answerNodeId ?? currentAnswerId;
+            parentId = currentAnswerId ?? parentId;
             current = completion;
+            currentIsChapter = false;
             attempts++;
           }
           if (!current) break;
@@ -439,7 +497,7 @@ export class ChatElaborateService implements ChatElaborateActions {
         const next = await startStep(
           prompts[i].prompt,
           prompts[i].loreExtra,
-          current,
+          prev,
         );
         // A Stop / "Finish & stop" that landed while this chapter was being
         // prepared (question/lore creation) ends the chain with the PREVIOUS
@@ -466,11 +524,12 @@ export class ChatElaborateService implements ChatElaborateActions {
         }
         this.chatService.batchProgress.set({ current: prompts[i].chapter, total: last, unit: 'chapter' });
         current = next;
+        currentIsChapter = prompts[i].kind !== 'complete';
       }
-      // Final chapter.
+      // Final chapter (cached per run — a step finalized earlier reuses it).
       if (current) {
-        await current.streamDone;
-        await current.finalize(opSignal);
+        const step = await finalizeStep(current, currentIsChapter);
+        currentAnswerId = step.id ?? currentAnswerId;
         await current.drain(opSignal);
       }
     } catch (err: any) {

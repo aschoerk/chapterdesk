@@ -215,6 +215,14 @@ export const EN = {
     headingsTitle: 'Generate a heading for every chapter',
     elaborate: 'Elaborate',
     elaborateTitle: 'Elaborate chapters',
+    elaboratePostprocess: 'Post-process each chapter',
+    elaboratePostprocessTitle:
+      'Revise every elaborated chapter in place IMMEDIATELY after it was written (a per-step pass, not one at the end of the batch) with the remembered post-processing instruction. A hard Stop skips the revision; Finish & stop still revises the chapter that just completed.',
+    postprocessStep: 'Post-process steps',
+    postprocessStepOnTitle:
+      'On: every finished elaborate / continue / multiple-characters step is revised right after it was written, before the next step starts. Click to switch off.',
+    postprocessStepOffTitle:
+      'Off: steps are written as they are. Click to revise every finished batch step immediately (enters the instruction the first time).',
     elaborateHint:
       'The last answer describes chapters 1..n. Elaborate each chosen chapter — optionally from the point of view of named characters (comma separated).',
     elaborateFirst: 'First chapter',
@@ -686,6 +694,37 @@ export const EN = {
     ctxContinue: 'Continue',
     ctxSwitchCharacters: 'Multiple Characters',
     ctxElaborate: 'Elaborate',
+    ctxPostprocess: 'Post-process…',
+    postprocessTitle: 'Post-process chapter',
+    postprocessHint:
+      'The chosen model revises this text according to your instruction — e.g. tighten the prose, convert to past tense, remove repetitions. The instruction + model are stored per story, or globally in Settings → Generation tasks. The chapter is replaced in place: the previous text stays available as a prior version and the following text is kept.',
+    postprocessTargetOne: 'Target: this chapter (revised now)',
+    postprocessTargetBatch: 'Target: the {{count}} section(s) of this run',
+    postprocessTargetNone: 'Setting only — the instruction is applied to every finished batch step while the switch is on',
+    postprocessScopeLabel: 'Save for',
+    postprocessScopeChat: 'This story',
+    postprocessScopeGlobal: 'All stories (Settings → Generation tasks)',
+    postprocessScopeChatHint:
+      'Stored for this story only. Other stories keep using the global default from Settings → Generation tasks.',
+    postprocessScopeGlobalHint:
+      'Stored as the global default in Settings → Generation tasks. This story follows it (its own override is removed).',
+    postprocessInstructionLabel: 'Post-processing instruction',
+    postprocessInstructionPh: 'e.g. Tighten the prose, remove repetitions and vary the sentence openings.',
+    postprocessIncludeLabel: 'Send along',
+    postprocessIncludeHistory: 'Include history',
+    postprocessIncludeHistoryHint: 'Send the story content before this section so the revision fits the established story.',
+    postprocessIncludeFollowing: 'Include following',
+    postprocessIncludeFollowingHint: 'Send the text after this section so the revision keeps its details fitting.',
+    postprocessModelLabel: 'Model',
+    postprocessModelTitle: 'Model used for the post-processing',
+    postprocessConfirm: 'Post-process',
+    postprocessEmpty: 'Enter a post-processing instruction first',
+    postprocessDone: 'Post-processed {{count}} section(s).',
+    postprocessAuto: 'Post-process',
+    postprocessAutoTitle:
+      'Revise EVERY finished step of this run in place, IMMEDIATELY after it was written (not one pass at the end) — with the remembered post-processing instruction. A hard Stop skips the revision; Finish & stop still revises the step that just completed.',
+    postprocessAutoMissing:
+      'No post-processing instruction set yet — switching this on opens the dialog to enter it (applies to every finished step from then on).',
     ctxHeading: 'Add heading',
     ctxRegenerate: 'Regenerate',
     ctxRegenerateInPlace: 'Rewrite in place',
@@ -1191,6 +1230,7 @@ export const EN = {
         'image-create': 'Image creation',
         'image-interpret': 'Image interpretation',
         'language-check': 'Language correction',
+        postprocess: 'Post-processing',
         translate: 'Translation',
       },
       hints: {
@@ -1204,6 +1244,8 @@ export const EN = {
         'image-interpret': 'Used to describe / interpret images. Model must accept image input.',
         'language-check':
           'Used to check the grammar / orthography of writing directions and offer unambiguous rewrites. Model must output a JSON array of 3 strings.',
+        postprocess:
+          'Default model + instruction for post-processing (revising a finished chapter in place). Write the instruction here to use it for ALL stories; a story can override it in its Post-process dialog. Leave both empty to configure per story only.',
         translate:
           'Default model for the German → English translator page (Google Cloud / Docker deployments only). Leave empty to use the default model.',
       },

@@ -87,6 +87,12 @@ export class EditorController {
    * ``"save"``.
    */
   private _openedModelId = '';
+  /**
+   * The node the draft (and the seeded model) belongs to. Continue / Multiple
+   * characters seed the listbox from THAT node only — a model the user picked
+   * while editing must survive the shortcut.
+   */
+  private _draftNodeId = '';
   private readonly _showPreview = signal(false);
   private readonly _editDismissed = signal(false);
   private readonly _repeatCount = signal(1);
@@ -177,7 +183,28 @@ export class EditorController {
       node.modelId || host?.resolvePreferredModelId(node) || '',
     );
     this._openedModelId = this._branchModelId();
+    this._draftNodeId = node.id;
     this.actions.pending.set(null);
+  }
+
+  /**
+   * Seed the model listbox from the node — but NEVER discard a model the user
+   * already picked for this node's draft.
+   *
+   * Continue / Multiple characters (from the open editor OR the closed-draft
+   * action row) write with the model shown in the listbox and persist it onto
+   * the direction node, so the shortcut must keep the author's choice instead
+   * of silently falling back to the node's stored model.
+   */
+  private seedDraftModel(node: ChatNode): void {
+    const host = this.host;
+    if (!host) return;
+    // The draft already belongs to this node and carries a model (seeded by
+    // openDraft or picked by the user) — keep it.
+    if (this._draftNodeId === node.id && this._branchModelId()) return;
+    this._branchModelId.set(node.modelId || host.resolvePreferredModelId(node) || '');
+    this._openedModelId = this._branchModelId();
+    this._draftNodeId = node.id;
   }
 
   /** Clear the draft state (no session change) — used when the editor closes. */
@@ -188,6 +215,10 @@ export class EditorController {
     this._contentDraft.set('');
     this._editAttachments.set([]);
     this._openedModelId = '';
+    // `_branchModelId` + `_draftNodeId` are deliberately KEPT: a model the
+    // user picked while editing survives closing the editor, so a later
+    // Continue / Multiple characters on the same node still writes (and
+    // persists) with it. `openDraft` re-seeds both for the next node.
     host?.clearAttachmentSelection();
     host?.onEditorTargetCleared();
   }
@@ -337,6 +368,10 @@ export class EditorController {
   private async sendShortcut(kind: 'continue' | 'switchCharacters'): Promise<void> {
     const host = this.host;
     if (!host || !host.isUnsentQuestion() || !this.actions.idle) return;
+    // A model chosen in the editor (after the node was opened/edited) wins and
+    // is persisted by the send — only a draft of ANOTHER node is (re)seeded
+    // from the node's own model / the preferences.
+    this.seedDraftModel(host.node());
     if (this._repeatCount() > 1) {
       await host.runDirectionBatch(kind, this._repeatCount());
       return;
@@ -345,8 +380,6 @@ export class EditorController {
     const fallback = kind === 'continue' ? 'continue' : 'switch characters';
     this._contentDraft.set(this.promptDefaults.effective(template) || fallback);
     this._editAttachments.set([]);
-    this._branchModelId.set(host.node().modelId || host.resolvePreferredModelId(host.node()));
-    this._openedModelId = this._branchModelId();
     this.actions.pending.set(kind);
     await host.sendDraft();
     await this.cancelEdit();

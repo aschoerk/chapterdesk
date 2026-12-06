@@ -607,6 +607,22 @@
   color: var(--text-muted, #64748b);
 }
 
+/* "Post-process each step" switch of the Continue / Multiple-Characters batch. */
+.pp-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pp-auto input {
+  accent-color: var(--accent, #3b82f6);
+  cursor: pointer;
+}
+
 .spinner {
   width: 16px;
   height: 16px;
