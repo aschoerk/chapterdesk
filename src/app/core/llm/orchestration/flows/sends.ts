@@ -199,17 +199,24 @@ const sendRegenerate: FlowController = async env => {
     return { error: makeSlot('error', 'http', 'No question node to regenerate.', {}) };
   }
 
-  // Current chat-lore: the direction being regenerated sits behind a lore
-  // node that was deactivated after its first send — (re-)arm it (clear its
-  // excludeFromContext flag) BEFORE anything is deleted, so the re-sent
-  // request carries the lore again.
-  await env.chatService.ensureLoreNodeBefore(chatId, question.id);
+  // Chapter-plan / story-concept requests are DESIGN tasks sent without the
+  // chat-lore (see `sendChapterDescriptions` / `sendStoryConcept`), so their
+  // regeneration must not suddenly re-ship the canon either.
+  const skipLore = chapterPlanAnchors(question) !== null;
+  if (!skipLore) {
+    // Current chat-lore: the direction being regenerated sits behind a lore
+    // node that was deactivated after its first send — (re-)arm it (clear its
+    // excludeFromContext flag) BEFORE anything is deleted, so the re-sent
+    // request carries the lore again.
+    await env.chatService.ensureLoreNodeBefore(chatId, question.id);
+  }
 
   await env.chatService.deleteNode(chatId, node.id);
 
   const prep = await prepareTextSend(env, chatId, question, {
     content: question.content,
-    attachments: question.attachments
+    attachments: question.attachments,
+    skipLore
   });
   await persistInterpretation(env, chatId, question, prep);
   const { answerNodeId, slots } = await streamAnswerNode(env, chatId, question.id, prep.messages);
@@ -315,11 +322,16 @@ const sendRewrite: FlowController = async env => {
   const placementParentId = env.chatService.nodes()
     .find(n => n.id === node.id)?.parentId ?? null;
 
-  // Current chat-lore: the direction being rewritten in place sits behind a
-  // lore node deactivated after its first send — (re-)arm it (clear its
-  // excludeFromContext flag) BEFORE anything is re-sent, so the request
-  // carries the lore again.
-  await env.chatService.ensureLoreNodeBefore(chatId, question.id);
+  // Chapter-plan / story-concept requests are DESIGN tasks sent without the
+  // chat-lore — their rewrite must stay lore-free as well.
+  const skipLore = chapterPlanAnchors(question) !== null;
+  if (!skipLore) {
+    // Current chat-lore: the direction being rewritten in place sits behind a
+    // lore node deactivated after its first send — (re-)arm it (clear its
+    // excludeFromContext flag) BEFORE anything is re-sent, so the request
+    // carries the lore again.
+    await env.chatService.ensureLoreNodeBefore(chatId, question.id);
+  }
 
   // The answer being rewritten is NOT deleted: the streamed text becomes a NEW
   // VERSION of it (`versionFromAnswerId`), so the ORIGINAL answer is kept as a
@@ -340,7 +352,7 @@ const sendRewrite: FlowController = async env => {
     // The dialog can switch the history / content / following parts off.
     const includeHistory = env.cx.vars.includeHistory !== false;
     messages = includeHistory
-      ? env.factory.buildSendMessagesEx({ chatId, nodeId: question.id })
+      ? env.factory.buildSendMessagesEx({ chatId, nodeId: question.id, skipLore })
       : [];
     if (messages.length === 0) {
       // No history at all — keep at least the topic voice.
@@ -351,7 +363,8 @@ const sendRewrite: FlowController = async env => {
   } else {
     const prepared = await prepareTextSend(env, chatId, question, {
       content: question.content,
-      attachments: question.attachments
+      attachments: question.attachments,
+      skipLore
     });
     await persistInterpretation(env, chatId, question, prepared);
     messages = prepared.messages;
@@ -716,11 +729,10 @@ const sendChapterDescriptions: FlowController = async env => {
   env.chatService.setActiveChild(newQuestion.parentId, newQuestion.id);
   await env.chatService.patchNode(chatId, newQuestion.id, { excludeFromContext: true });
 
-  // Current chat-lore: materialize a lore node in front of the request
-  // direction.
-  await env.chatService.ensureLoreNodeBefore(chatId, newQuestion.id);
-
-  const prep = await prepareTextSend(env, chatId, newQuestion, { content: request });
+  // NO chat-lore here: planning a chapter list is a design task and is done
+  // from the story content alone — the lore must not shape the new outline.
+  // (`skipLore` keeps even a pending lore node in the path out of the request.)
+  const prep = await prepareTextSend(env, chatId, newQuestion, { content: request, skipLore: true });
   await persistInterpretation(env, chatId, newQuestion, prep);
   const { answerNodeId, slots } = await streamAnswerNode(env, chatId, newQuestion.id, prep.messages);
 
@@ -789,9 +801,9 @@ const sendStoryConcept: FlowController = async env => {
   env.chatService.setActiveChild(newQuestion.parentId, newQuestion.id);
   await env.chatService.patchNode(chatId, newQuestion.id, { excludeFromContext: true });
 
-  await env.chatService.ensureLoreNodeBefore(chatId, newQuestion.id);
-
-  const prep = await prepareTextSend(env, chatId, newQuestion, { content: request });
+  // NO chat-lore here: a story concept is designed fresh from the idea (and
+  // the previous story content), never from the fixed canon.
+  const prep = await prepareTextSend(env, chatId, newQuestion, { content: request, skipLore: true });
   await persistInterpretation(env, chatId, newQuestion, prep);
   const { answerNodeId, slots } = await streamAnswerNode(env, chatId, newQuestion.id, prep.messages);
 

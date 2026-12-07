@@ -262,6 +262,19 @@
                   {{ i18n.t('chat.postprocessStep') }}@if (postprocessStepActive()) { ✓ }
                 </span>
               </button>
+              <!-- Edit the post-processing instruction/model WITHOUT starting
+                   a revision — works whether or not a configuration exists. -->
+              <button class="btn small toolbar-action" type="button"
+                      (click)="editPostprocessSettings()"
+                      [title]="i18n.t('chat.postprocessSettingsTitle')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="7" x2="20" y2="7"/>
+                  <circle cx="9" cy="7" r="2"/>
+                  <line x1="4" y1="17" x2="20" y2="17"/>
+                  <circle cx="15" cy="17" r="2"/>
+                </svg>
+                <span class="btn-label">{{ i18n.t('chat.postprocessSettings') }}</span>
+              </button>
               <button class="btn small toolbar-action" type="button"
                       (click)="openSearch()"
                       [title]="i18n.t('search.openTitle')">
@@ -324,17 +337,26 @@
               </button>
 
               @if (isGeneratingStructure() || isElaborating() || chatService.generatingNodeId() || chatService.isIllustrating() || chatService.batchProgress() !== null) {
-                <button class="btn small danger" type="button"
+                <button class="btn small danger toolbar-action" type="button"
                         (click)="stopGeneration()"
                         [title]="i18n.t('node.stopTitle')">
-                  <span>{{ i18n.t('node.stop') }}</span>
+                  <!-- stop (square) -->
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="6" width="12" height="12" rx="1"/>
+                  </svg>
+                  <span class="btn-label">{{ i18n.t('node.stop') }}</span>
                 </button>
-                <button class="btn small stop-soft" type="button"
+                <button class="btn small stop-soft toolbar-action" type="button"
                         [class.stopping]="chatService.gracefulStop()"
                         [disabled]="chatService.gracefulStop()"
                         [title]="chatService.gracefulStop() ? i18n.t('node.stopSoftFinishingTitle') : i18n.t('node.stopSoftTitle')"
                         (click)="gracefulStop()">
-                  <span>{{ chatService.gracefulStop() ? i18n.t('node.stopSoftFinishing') : i18n.t('node.stopSoft') }}</span>
+                  <!-- finish & stop (check in a box) -->
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                    <polyline points="8.5 12 11 14.5 15.5 9.5"/>
+                  </svg>
+                  <span class="btn-label">{{ chatService.gracefulStop() ? i18n.t('node.stopSoftFinishing') : i18n.t('node.stopSoft') }}</span>
                 </button>
                 @if (chatService.batchProgress(); as bp) {
                   <span class="batch-progress-toolbar"

@@ -226,7 +226,10 @@ export const DE: typeof EN = {
     postprocessStepOnTitle:
       'Ein: Jeder fertige Ausarbeiten-/Fortsetzen-/Figurenwechsel-Schritt wird direkt nach dem Schreiben überarbeitet, bevor der nächste Schritt beginnt. Klicken zum Ausschalten.',
     postprocessStepOffTitle:
-      'Aus: Schritte werden so geschrieben, wie sie sind. Klicken, um jeden fertigen Schritt direkt nachzubearbeiten (beim ersten Mal wird die Anweisung abgefragt).',
+      'Aus: Schritte werden so geschrieben, wie sie sind. Klicken zum Einschalten — der Dialog öffnet sich immer, damit Anweisung und Modell festgelegt, geprüft oder geändert werden können (es läuft nichts, bis ein Schritt fertig ist).',
+    postprocessSettings: 'Nachbearbeitungs-Einstellungen',
+    postprocessSettingsTitle:
+      'Anweisung + Modell der Nachbearbeitung bearbeiten, ohne eine Überarbeitung zu starten (funktioniert auch, wenn schon eine Einstellung gespeichert ist).',
     elaborateHint:
       'Die letzte Antwort beschreibt die Kapitel 1..n. Arbeiten Sie jedes gewählte Kapitel aus — optional aus der Sicht der genannten Figuren (durch Kommas getrennt).',
     elaborateFirst: 'Erstes Kapitel',
@@ -729,7 +732,7 @@ export const DE: typeof EN = {
     postprocessAutoTitle:
       'Jeden fertigen Schritt dieses Durchlaufs direkt nachbearbeiten, sobald er geschrieben ist (nicht einmal am Ende) — mit der gemerkten Überarbeitungsanweisung. Ein harter Stopp überspringt die Nachbearbeitung; „Abschließen & stoppen“ bearbeitet den eben fertiggestellten Schritt noch nach.',
     postprocessAutoMissing:
-      'Noch keine Überarbeitungsanweisung gesetzt — beim Einschalten öffnet sich der Dialog zum Festlegen (gilt ab dann für jeden fertigen Schritt).',
+      'Beim Einschalten öffnet sich immer der Dialog zum Festlegen oder Ändern von Anweisung + Modell (gilt ab dann für jeden fertigen Schritt).',
     ctxHeading: 'Überschrift hinzufügen',
     ctxRegenerate: 'Neu erzeugen',
     ctxRegenerateInPlace: 'Vor Ort neu schreiben',
@@ -758,7 +761,7 @@ export const DE: typeof EN = {
   },
   chapterDescriptionsDialog: {
     title: 'Kapitelbeschreibungen erstellen',
-    hint: 'Erzeugt eine nummerierte Liste von Kapitelbeschreibungen als neuen Zweig. Der bisher sichtbare Inhalt des Chats dient als Kontext, auf dem die Kapitel aufbauen. Ihre letzten Parameter werden gemerkt; die erste Kapitelnummer folgt auf das zuletzt erzeugte Kapitel.',
+    hint: 'Erzeugt eine nummerierte Liste von Kapitelbeschreibungen als neuen Zweig. Der bisher sichtbare Inhalt des Chats dient als Kontext, auf dem die Kapitel aufbauen – die Chat-Lore bleibt dabei außen vor. Ihre letzten Parameter werden gemerkt; die erste Kapitelnummer folgt auf das zuletzt erzeugte Kapitel.',
     countLabel: 'Anzahl Kapitel',
     countTitle: 'Wie viele Kapitelüberschriften / -beschreibungen erzeugt werden sollen',
     sentencesLabel: 'Sätze pro Beschreibung',
@@ -774,7 +777,7 @@ export const DE: typeof EN = {
   },
   storyConceptDialog: {
     title: 'Story-Konzept entwerfen',
-    hint: 'Verwandelt deine Idee in ein Story-Konzept, das in einer nummerierten Kapitelbeschreibungsliste endet, die später Kapitel für Kapitel ausgearbeitet werden kann. Der bisher sichtbare Chat-Inhalt dient als Kontext. Deine letzten Eingaben werden gemerkt.',
+    hint: 'Verwandelt deine Idee in ein Story-Konzept, das in einer nummerierten Kapitelbeschreibungsliste endet, die später Kapitel für Kapitel ausgearbeitet werden kann. Der bisher sichtbare Chat-Inhalt dient als Kontext – die Chat-Lore bleibt dabei außen vor. Deine letzten Eingaben werden gemerkt.',
     promptLabel: 'Konzept-Prompt',
     promptPh: 'Beschreibe die Story-Idee, ihr Setting, den Ton und was passieren soll…',
     personasLabel: 'Personas einbeziehen',

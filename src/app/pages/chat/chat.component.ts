@@ -1195,25 +1195,32 @@ export class ChatComponent implements
   readonly postprocessStepActive = computed(() => this.postprocessService.autoEnabled());
 
   /**
-   * Flip the step switch. Switching ON without a remembered instruction first
-   * opens the dialog so the instruction/model can be entered.
+   * Flip the step switch. Switching ON ALWAYS opens the dialog (instruction/
+   * model only, nothing is revised) so the settings can be reviewed or
+   * changed.
    */
-  togglePostprocessStep(): void {
-    void this.postprocessService.toggleStep();
+  togglePostprocessStep(): Promise<void> {
+    return this.postprocessService.toggleStep();
   }
 
-  /** Checkbox handler (Elaborate dialog). */
+  /** Edit the post-processing instruction/model WITHOUT starting a revision
+   *  (also possible when a configuration was already saved). */
+  editPostprocessSettings(): Promise<boolean> {
+    return this.postprocessService.editSettings();
+  }
+
+  /** Checkbox handler (Elaborate dialog). Switching ON always opens the
+   *  dialog first; confirming it switches the step pass on. */
   onPostprocessStepChange(ev: Event): void {
     const input = ev.target as HTMLInputElement;
     const checked = input.checked;
-    if (checked && !this.postprocessStepAvailable()) {
-      // Entering the instruction is part of switching it on; the dialog
-      // switches it on when confirmed.
+    if (checked) {
+      // The dialog decides: confirm ⇒ switch on, cancel ⇒ stays off.
       input.checked = false;
-      void this.postprocessService.toggleStep();
+      void this.postprocessService.enableWithDialog();
       return;
     }
-    this.postprocessService.setStepActive(checked);
+    this.postprocessService.setStepActive(false);
   }
 
   /** Resolve the model+provider for an authoring task, or null if unset/unknown. */

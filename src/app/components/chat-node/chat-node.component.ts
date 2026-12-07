@@ -2488,19 +2488,19 @@ export class ChatNodeComponent implements OnDestroy {
    *  dialog to enter it). */
   readonly postprocessStepAvailable = computed(() => this.postprocess.stepAvailable());
 
-  /** Flip the step switch (persisted; entering the instruction is part of the
-   *  first activation). */
+  /** Flip the step switch (persisted). Switching ON ALWAYS opens the dialog
+   *  first so the instruction/model can be reviewed or changed; confirming it
+   *  switches the step pass on, cancelling leaves it off. */
   onPostprocessStep(ev: Event): void {
     const input = ev.target as HTMLInputElement;
     const checked = input.checked;
-    if (checked && !this.postprocessStepAvailable()) {
-      // No instruction yet: revert the visual check and let the dialog decide
-      // (confirming it switches the step pass on).
+    if (checked) {
+      // Revert the visual check — the dialog decides whether it switches on.
       input.checked = false;
-      void this.postprocess.toggleStep();
+      void this.postprocess.enableWithDialog();
       return;
     }
-    this.postprocess.setStepActive(checked);
+    this.postprocess.setStepActive(false);
   }
 
   decRepeat(): void {

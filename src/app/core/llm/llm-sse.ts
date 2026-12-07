@@ -36,6 +36,33 @@ export interface LlmSseParserOptions {
 
 const DONE = '[DONE]';
 
+/**
+ * Responses-API events that TERMINATE a stream. The Responses API does NOT
+ * send `data: [DONE]` — it ends with one of these lifecycle events, and some
+ * servers/proxies keep the connection open afterwards with comment heartbeats
+ * (`": \n\n"`). Waiting for the body to end there would hang forever.
+ */
+const TERMINAL_RESPONSE_EVENTS = new Set([
+  'response.completed',
+  'response.incomplete',
+  'response.failed',
+  'response.cancelled',
+  'error',
+]);
+
+/** True when a chunk carries ONLY SSE comments / blank lines (a keep-alive). */
+function isCommentOnly(text: string): boolean {
+  const lines = text.split('\n');
+  let sawComment = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (!trimmed.startsWith(':')) return false;
+    sawComment = true;
+  }
+  return sawComment;
+}
+
 export class LlmSseParser {
   private buffer = '';
   private readonly decoder = new TextDecoder('utf-8', { fatal: false });
@@ -47,19 +74,44 @@ export class LlmSseParser {
   private parseErrors = 0;
   private lastSnapshotContent = '';
   private lastSnapshotThinking = '';
+  private sawDone = false;
+  private sawFinishReason = false;
   private readonly cumulativeSnapshots: boolean;
 
   constructor(options: LlmSseParserOptions = {}) {
     this.cumulativeSnapshots = options.cumulativeSnapshots ?? false;
   }
 
+  /**
+   * True once the stream's `[DONE]` terminator was seen — the answer is
+   * COMPLETE at that point, even if the connection stays open.
+   *
+   * Some providers (and proxies in front of them) keep the SSE connection
+   * alive after `[DONE]` and keep sending comment heartbeats (`": \n\n"`).
+   * Waiting for the socket to close there never terminates: the caller must
+   * stop reading as soon as this is true.
+   */
+  get finished(): boolean {
+    return this.sawDone;
+  }
+
   pushBytes(bytes: Uint8Array): LlmChunk[] {
-    if (!bytes.length) return [];
+    if (!bytes.length || this.sawDone) return [];
     return this.pushText(this.decoder.decode(bytes, { stream: true }));
   }
 
   pushText(text: string): LlmChunk[] {
-    if (!text) return [];
+    if (!text || this.sawDone) return [];
+    // A Chat-Completions stream ends with a `finish_reason` chunk; everything
+    // a provider sends AFTER it is either the usage chunk (a real `data:`
+    // event) or a bare keep-alive comment. A comment-only chunk following the
+    // finish reason therefore means the answer is complete — a provider that
+    // leaves the connection open must not keep the reader waiting.
+    if (this.sawFinishReason && isCommentOnly(text)) {
+      this.sawDone = true;
+      this.buffer = '';
+      return [];
+    }
     this.buffer += text;
     return this.drain(false);
   }
@@ -97,13 +149,20 @@ export class LlmSseParser {
     const chunks: LlmChunk[] = [];
     this.buffer = this.buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-    while (true) {
+    while (!this.sawDone) {
       const sep = this.buffer.indexOf('\n\n');
       if (sep < 0) break;
       const rawEvent = this.buffer.slice(0, sep);
       this.buffer = this.buffer.slice(sep + 2);
       const chunk = this.consumeEvent(rawEvent);
       if (chunk) chunks.push(chunk);
+    }
+
+    // After `[DONE]` everything that follows is transport noise (comment
+    // heartbeats) — never parse (or buffer) it.
+    if (this.sawDone) {
+      this.buffer = '';
+      return chunks;
     }
 
     if (endOfStream && this.buffer.trim()) {
@@ -131,7 +190,12 @@ export class LlmSseParser {
 
       const payload = dataPayload(line);
       if (payload === null) continue;
-      if (payload.trim() === DONE) return null;
+      if (payload.trim() === DONE) {
+        // The stream is COMPLETE — record it so the reader can stop instead of
+        // waiting for a socket that may stay open (see `finished`).
+        this.sawDone = true;
+        return null;
+      }
       dataLines.push(payload);
     }
 
@@ -163,6 +227,16 @@ export class LlmSseParser {
         : undefined;
       const usage = root['usage'] ?? response?.['usage'];
       if (usage && typeof usage === 'object') this.usage = usage;
+      // Chat Completions marks the LAST delta with a `finish_reason`. Remember
+      // it so a trailing keep-alive comment can end the stream.
+      const choices = Array.isArray(root['choices']) ? root['choices'] : [];
+      for (const choice of choices as Record<string, unknown>[]) {
+        if (choice && choice['finish_reason']) this.sawFinishReason = true;
+      }
+      // The Responses API terminates with a lifecycle event instead of
+      // `[DONE]` — the usage / images of that event are captured above.
+      const type = typeof root['type'] === 'string' ? root['type'] : '';
+      if (TERMINAL_RESPONSE_EVENTS.has(type)) this.sawDone = true;
     }
     if (!contentBit && !thinkingBit && images.length === 0) {
       this.skippedEvents += 1;
@@ -381,8 +455,19 @@ export async function readSseStream(
       if (value) {
         for (const chunk of parser.pushBytes(value)) onChunk?.(chunk);
       }
+      // `[DONE]` COMPLETES the answer. Do NOT wait for the body to end: some
+      // providers keep the SSE connection open afterwards and only send
+      // comment heartbeats (`\": \\n\\n\"`) — waiting there hangs the whole
+      // batch (the post-processing / next step never starts).
+      if (parser.finished) break;
     }
-    for (const chunk of parser.flush()) onChunk?.(chunk);
+    if (parser.finished) {
+      // Release the socket instead of leaving the upstream streaming into a
+      // body nobody reads any more (the mux then aborts the request).
+      try { await reader.cancel(); } catch { /* already closed */ }
+    } else {
+      for (const chunk of parser.flush()) onChunk?.(chunk);
+    }
   } catch (err: any) {
     for (const chunk of parser.flush()) onChunk?.(chunk);
     if (err?.name === 'AbortError') return parser.result();

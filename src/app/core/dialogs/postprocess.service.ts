@@ -133,20 +133,37 @@ export class PostprocessService {
   }
 
   /**
-   * Flip the step switch. Switching ON without a remembered instruction first
-   * opens the dialog so the instruction can be entered — a confirmed dialog
-   * switches the step pass on.
+   * Flip the step switch. Switching ON ALWAYS shows the dialog first — with a
+   * remembered instruction it is seeded so it can be reviewed/changed, without
+   * one it has to be entered. Nothing is revised by the dialog itself; a
+   * cancelled dialog leaves the switch off.
    */
   async toggleStep(): Promise<void> {
     if (this.stepActive()) {
       this.setStepActive(false);
       return;
     }
-    if (!this.stepAvailable()) {
-      const saved = await this.openInstruction();
-      if (!saved) return;
-    }
+    await this.enableWithDialog();
+  }
+
+  /**
+   * Switch the step pass ON — ALWAYS through the dialog (settings only, no
+   * revision runs). Resolves true when the switch is now on.
+   */
+  async enableWithDialog(): Promise<boolean> {
+    const saved = await this.openInstruction();
+    if (!saved) return false;
     this.setStepActive(true);
+    return true;
+  }
+
+  /**
+   * Edit the post-processing settings (instruction + model) WITHOUT running
+   * anything and WITHOUT touching the switch — also when a configuration was
+   * already saved. Resolves true when the user confirmed.
+   */
+  async editSettings(): Promise<boolean> {
+    return this.openInstruction();
   }
 
   /**

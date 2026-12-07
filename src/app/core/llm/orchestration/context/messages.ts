@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Chat, ChatMessage, ChatNode } from '../../../../models/chat';
 import { ChatService } from '../../../chat/chat.service';
+import { isChatLoreNode } from '../../../chat/chat-lore';
 import { PromptDefaultsService } from '../../../prompts/prompt-defaults.service';
 import { ProjectService } from '../../../settings/project.service';
 import { TopicSelectionService } from '../../../settings/topic-selection.service';
@@ -148,8 +149,15 @@ export class ContextMessageBuilderService {
      * FULL text from here instead of the (temporarily partial) node.
      */
     overrides?: Record<string, string>;
+    /**
+     * Leave the chat-lore OUT of the context entirely (both the materialized
+     * lore nodes and legacy marker-carrying ones). Used by the flows that
+     * DESIGN a story concept or a chapter-description list: those must work
+     * from the story content alone, not from the fixed canon.
+     */
+    skipLore?: boolean;
   }): ChatMessage[] {
-    const { chatId, nodeId, contentOverride, beforeFinal, overrides } = opts;
+    const { chatId, nodeId, contentOverride, beforeFinal, overrides, skipLore } = opts;
     if (!nodeId) return [];
     const path = this.chatService.getPathToNode(nodeId);
     const out: ChatMessage[] = [];
@@ -160,6 +168,9 @@ export class ContextMessageBuilderService {
       const n = path[i];
       if (n.chatId !== chatId) continue;
       if (n.role !== 'system' && n.role !== 'user' && n.role !== 'assistant' && n.role !== 'lore') continue;
+      // Planning flows (story concept / chapter descriptions) are designed
+      // WITHOUT the chat-lore: the canon must not shape a fresh blueprint.
+      if (skipLore && isChatLoreNode(n)) continue;
       // Excluded meta / lore-documentation nodes are skipped in history. The
       // final node is always included (it is the question being answered), so
       // an auto-excluded continue/elaborate direction is still sent exactly

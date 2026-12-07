@@ -123,6 +123,8 @@ export class UsecaseContextFactory {
     contentOverride?: string;
     beforeFinal?: ChatMessage[];
     overrides?: Record<string, string>;
+    /** Leave the chat-lore out of the context (concept / chapter planning). */
+    skipLore?: boolean;
   }): ChatMessage[] {
     return this.messages.buildSendMessagesEx(opts);
   }

@@ -814,6 +814,37 @@ describe('Chat', () => {
     vi.restoreAllMocks();
   });
 
+  it('the toolbar settings entry edits the post-processing config without starting a run', async () => {
+    await openElaborateStory();
+    const postprocess = TestBed.inject(PostprocessService);
+
+    const dialogOpen = vi.spyOn(postprocess['dialog'], 'open').mockResolvedValue({
+      instruction: 'Tighten.',
+      scope: 'chat',
+      includeHistory: false,
+      includeFollowing: false,
+      modelId: 'alpha/model',
+      providerId: 'prov-1',
+    } as never);
+
+    await component.editPostprocessSettings();
+    await fixture.whenStable();
+
+    // Settings only: nothing is revised and the switch stays off.
+    expect(dialogOpen).toHaveBeenCalledTimes(1);
+    expect((dialogOpen.mock.calls[0][0] as { targetCount: number }).targetCount).toBe(0);
+    expect(component.postprocessStep()).toBe(false);
+    expect(postprocess.instruction()).toBe('Tighten.');
+
+    // Switching on now ALSO shows the dialog (seeded with the saved config).
+    await component.togglePostprocessStep();
+    await fixture.whenStable();
+    expect(dialogOpen).toHaveBeenCalledTimes(2);
+    expect((dialogOpen.mock.calls[1][0] as { instruction: string }).instruction).toBe('Tighten.');
+    expect(component.postprocessStepActive()).toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it('keeps the next elaborated chapter ON THE ACTIVE PATH after a real post-processing pass', async () => {
     // REGRESSION: the revised chapter used to vanish from the active path
     // (tree / nav bar) after post-processing, so the NEXT chapter was written

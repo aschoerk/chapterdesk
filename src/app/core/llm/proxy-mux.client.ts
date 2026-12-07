@@ -148,14 +148,7 @@ export class ProxyMuxClient {
     const id = `${Date.now().toString(36)}-${(this.sequence += 1).toString(36)}`;
     return new Promise<ProxyResponse>((resolve, reject) => {
       let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
-      const stream = new ReadableStream<Uint8Array>({
-        start(c) {
-          controller = c;
-        },
-      });
-
-      const pending: Pending = { resolve, reject, controller, stream, closed: false };
-      this.pending.set(id, pending);
+      let pending: Pending | null = null;
 
       const cleanup = (): void => {
         if (signal) signal.removeEventListener('abort', onAbort);
@@ -171,6 +164,25 @@ export class ProxyMuxClient {
         }
         reject(new DOMException('Aborted', 'AbortError'));
       };
+
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c;
+        },
+        // The CONSUMER stopped early — e.g. the SSE `[DONE]` terminator
+        // arrived while the upstream kept the connection open and only sent
+        // comment heartbeats. Cancel the upstream request too instead of
+        // leaving it streaming into a body nobody reads (that also keeps a
+        // single-slot local model server busy for the NEXT request).
+        cancel: () => {
+          cleanup();
+          if (pending) pending.closed = true;
+          if (this.pending.delete(id)) this.send({ t: 'abort', id });
+        },
+      });
+
+      pending = { resolve, reject, controller, stream, closed: false };
+      this.pending.set(id, pending);
       if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
       this.send({ t: 'req', id, path, method: 'POST', headers, body });

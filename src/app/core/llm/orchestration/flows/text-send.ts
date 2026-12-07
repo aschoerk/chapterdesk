@@ -52,7 +52,7 @@ export async function prepareTextSend(
   env: PrepareEnv,
   chatId: string,
   question: ChatNode,
-  opts: { content?: string; attachments?: NodeAttachmentLike[] } = {}
+  opts: { content?: string; attachments?: NodeAttachmentLike[]; skipLore?: boolean } = {}
 ): Promise<PreparedSend> {
   const content = (opts.content ?? question.content ?? '').trim();
   const atts = opts.attachments !== undefined ? opts.attachments : (question.attachments ?? []);
@@ -84,7 +84,8 @@ export async function prepareTextSend(
           chatId,
           nodeId: question.id,
           contentOverride: merged,
-          overrides: env.cx.vars.historyOverrides
+          overrides: env.cx.vars.historyOverrides,
+          skipLore: opts.skipLore
         });
         const record = env.factory.buildImageDescriptionRecord(images, description);
         return { messages, mergedContent: merged, record };
@@ -95,7 +96,8 @@ export async function prepareTextSend(
     chatId,
     nodeId: question.id,
     contentOverride: content,
-    overrides: env.cx.vars.historyOverrides
+    overrides: env.cx.vars.historyOverrides,
+    skipLore: opts.skipLore
   });
   return { messages };
 }

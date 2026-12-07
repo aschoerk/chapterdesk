@@ -222,7 +222,10 @@ export const EN = {
     postprocessStepOnTitle:
       'On: every finished elaborate / continue / multiple-characters step is revised right after it was written, before the next step starts. Click to switch off.',
     postprocessStepOffTitle:
-      'Off: steps are written as they are. Click to revise every finished batch step immediately (enters the instruction the first time).',
+      'Off: steps are written as they are. Click to switch on — the dialog always opens so the post-processing instruction and model can be set, reviewed or changed (nothing runs until a batch step finishes).',
+    postprocessSettings: 'Post-processing settings',
+    postprocessSettingsTitle:
+      'Edit the post-processing instruction + model without starting a revision (works whether or not a configuration already exists).',
     elaborateHint:
       'The last answer describes chapters 1..n. Elaborate each chosen chapter — optionally from the point of view of named characters (comma separated).',
     elaborateFirst: 'First chapter',
@@ -724,7 +727,7 @@ export const EN = {
     postprocessAutoTitle:
       'Revise EVERY finished step of this run in place, IMMEDIATELY after it was written (not one pass at the end) — with the remembered post-processing instruction. A hard Stop skips the revision; Finish & stop still revises the step that just completed.',
     postprocessAutoMissing:
-      'No post-processing instruction set yet — switching this on opens the dialog to enter it (applies to every finished step from then on).',
+      'Switching this on always opens the dialog to set or edit the post-processing instruction + model (applies to every finished step from then on).',
     ctxHeading: 'Add heading',
     ctxRegenerate: 'Regenerate',
     ctxRegenerateInPlace: 'Rewrite in place',
@@ -753,7 +756,7 @@ export const EN = {
   },
   chapterDescriptionsDialog: {
     title: 'Create chapter descriptions',
-    hint: 'Generates a numbered chapter description list as a new branch. The previous visible content of the chat is used as the context that the chapters build on. Your last parameters are remembered, and the first chapter number continues after the last generated one.',
+    hint: 'Generates a numbered chapter description list as a new branch. The previous visible content of the chat is used as the context that the chapters build on — the chat-lore is left out. Your last parameters are remembered, and the first chapter number continues after the last generated one.',
     countLabel: 'Number of chapters',
     countTitle: 'How many chapter headings / descriptions to create',
     sentencesLabel: 'Sentences per description',
@@ -769,7 +772,7 @@ export const EN = {
   },
   storyConceptDialog: {
     title: 'Design a story concept',
-    hint: 'Turns your idea into a story concept that ends in a numbered chapter description list, which can later be elaborated chapter by chapter. The previous visible content of the chat is used as context. Your last inputs are remembered.',
+    hint: 'Turns your idea into a story concept that ends in a numbered chapter description list, which can later be elaborated chapter by chapter. The previous visible content of the chat is used as context — the chat-lore is left out. Your last inputs are remembered.',
     promptLabel: 'Concept prompt',
     promptPh: 'Describe the story idea, its setting, tone, and what should happen…',
     personasLabel: 'Include personas',

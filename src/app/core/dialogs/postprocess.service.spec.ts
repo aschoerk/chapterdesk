@@ -196,6 +196,32 @@ describe('PostprocessService', () => {
     expect(service.autoEnabled()).toBe(false);
   });
 
+  it('toggleStep() ALWAYS shows the dialog, even when an instruction is remembered', async () => {
+    await setup(storyNodes(), { instruction: 'Remembered tightening.' });
+
+    await service.toggleStep();
+
+    // The settings can be reviewed/changed every time the step pass is turned
+    // on — the dialog is seeded with the remembered instruction.
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    const state = dialog.open.mock.calls[0][0] as { targetCount: number; instruction: string };
+    expect(state.targetCount).toBe(0);
+    expect(state.instruction).toBe('Remembered tightening.');
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(service.stepActive()).toBe(true);
+  });
+
+  it('editSettings() opens the dialog without touching the switch or running anything', async () => {
+    await setup(storyNodes());
+
+    await expect(service.editSettings()).resolves.toBe(true);
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect((dialog.open.mock.calls[0][0] as { targetCount: number }).targetCount).toBe(0);
+    expect(service.stepActive()).toBe(false);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
   it('stores the confirmed config FOR THIS STORY and re-seeds the next dialog', async () => {
     await setup(storyNodes());
     const node = chatService.nodes().find(n => n.id === 'a1')!;

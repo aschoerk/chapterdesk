@@ -198,6 +198,12 @@ export class LlmTransportService {
     controller: AbortController,
   ): Promise<ProxyResponse> {
     const headers = this.headers(provider);
+    // A STREAMING call must advertise SSE. The proxy keeps non-SSE requests
+    // alive with interim `102 Processing` responses while a slow upstream
+    // produces nothing; on a real event stream those interims are pointless
+    // and can confuse intermediaries, so it must be able to tell the two
+    // apart (it checks exactly this header).
+    if (payload['stream'] === true) headers['Accept'] = 'text/event-stream';
     if (this.mux.enabled()) {
       try {
         return await this.mux.request(url, headers, payload, controller.signal);

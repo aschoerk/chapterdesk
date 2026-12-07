@@ -5,7 +5,8 @@ import {
   dataPayload,
   extractLlmDelta,
   openaiData,
-  parseSseNaive
+  parseSseNaive,
+  readSseStream
 } from './llm-sse';
 
 function feed(parser: LlmSseParser, pieces: Array<string | Uint8Array>, flush = true): string {
@@ -372,5 +373,109 @@ describe('LlmSseParser — OpenAI Responses API lifecycle events', () => {
     });
     feed(parser, [stream]);
     expect(parser.result().images[0].url).toBe('data:image/png;base64,QUJD');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// `[DONE]` terminates the answer — even when the connection stays open.
+// Some providers keep the SSE socket alive after completion and only send
+// comment heartbeats (`": \n\n"`). Waiting for the body to end there hangs the
+// whole batch (post-processing / next chapter never started).
+// ---------------------------------------------------------------------------
+describe('LlmSseParser — [DONE] terminates the stream', () => {
+  it('reports finished and ignores everything after [DONE]', () => {
+    const parser = new LlmSseParser();
+    const done = [
+      openaiData('Done.'),
+      'data: [DONE]',
+      ': ',
+      ': keep-alive',
+      openaiData('IGNORED')
+    ].join('\n\n') + '\n\n';
+
+    expect(feed(parser, [done])).toBe('Done.');
+    expect(parser.finished).toBe(true);
+  });
+
+  it('readSseStream resolves when heartbeats keep coming after [DONE]', async () => {
+    const encoder = new TextEncoder();
+    let cancelled = false;
+    // A body that NEVER ends: `[DONE]` arrives first, then endless comments.
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(encoder.encode(`${openaiData('Finished.')}\n\ndata: [DONE]\n\n`));
+        c.enqueue(encoder.encode(': \n\n'));
+        c.enqueue(encoder.encode(': \n\n'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    const result = await Promise.race([
+      readSseStream(body),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('readSseStream hung on heartbeats')), 500),
+      ),
+    ]);
+
+    expect(result.content).toBe('Finished.');
+    expect(cancelled).toBe(true);
+  });
+});
+
+describe('LlmSseParser — providers that never send [DONE]', () => {
+  /** A body that never ends: real events first, then endless keep-alives. */
+  function endlessBody(events: string[]): { body: ReadableStream<Uint8Array>; cancelled: () => boolean } {
+    const encoder = new TextEncoder();
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(encoder.encode(events.join('')));
+        c.enqueue(encoder.encode(': \n\n'));
+        c.enqueue(encoder.encode(': \n\n'));
+      },
+      cancel() { cancelled = true; },
+    });
+    return { body, cancelled: () => cancelled };
+  }
+
+  it('stops at a Chat-Completions finish_reason once only keep-alives follow', async () => {
+    const { body, cancelled } = endlessBody([
+      `${openaiData('Finished text.')}\n\n`,
+      // The last delta carries the finish reason (no [DONE] follows).
+      `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\n`,
+    ]);
+    const result = await Promise.race([
+      readSseStream(body),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('hung after finish_reason')), 500)),
+    ]);
+    expect(result.content).toBe('Finished text.');
+    expect(cancelled()).toBe(true);
+  });
+
+  it('stops at response.completed and keeps its usage (Responses API)', async () => {
+    const usage = { input_tokens: 7, output_tokens: 3, total_tokens: 10 };
+    const { body, cancelled } = endlessBody([
+      `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'Responses ' })}\n\n`,
+      `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'answer.' })}\n\n`,
+      `data: ${JSON.stringify({ type: 'response.completed', response: { usage } })}\n\n`,
+    ]);
+    const result = await Promise.race([
+      readSseStream(body),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('hung after response.completed')), 500)),
+    ]);
+    expect(result.content).toBe('Responses answer.');
+    expect(result.usage).toEqual(usage);
+    expect(cancelled()).toBe(true);
+  });
+
+  it('still reads content that arrives AFTER a keep-alive comment (mid-stream)', async () => {
+    const parser = new LlmSseParser();
+    const body = `${openaiData('one.')}\n\n: keep-alive\n\n${openaiData(' two.')}\n\n`;
+    expect(feed(parser, [body])).toBe('one. two.');
+    expect(parser.finished).toBe(false);
   });
 });
