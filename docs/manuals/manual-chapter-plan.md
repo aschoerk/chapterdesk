@@ -97,6 +97,27 @@ dialog remembers an explicit uncheck per story):
 The dialog shows the detected range (e.g. `7–16, 10`). If the list does not
 cover the chapters you are elaborating, a warning says so and nothing is added.
 
+## Inserting a chapter in the middle of the story
+
+Normally an elaboration is **appended** at the end of the visible thread. To
+write a chapter that belongs *between* two existing ones, right-click the
+chapter that should come **after** it and choose **Insert chapter before…**.
+
+The Elaborate dialog then opens in **insert mode** (a badge names the section
+the chapter is inserted before) and behaves like the editor's **Insert**:
+
+- only the messages **preceding** that section are sent to the model — the
+  section itself and everything after it are *not* part of the request, so the
+  new chapter cannot be spoiled by later events;
+- the new chapter is placed **before** the chosen section, and that section
+  (with its whole following text) is re-hung **after** the new chapter, so the
+  story reads on unchanged;
+- the chapter-plan slice, hints, characters and post-processing options work
+  exactly as in append mode.
+
+A multi-chapter run inserts the **first** chapter before the chosen section; the
+remaining chapters chain on after it, in order.
+
 ## What the model receives
 
 Every elaboration still sends the one-shot lore node. When the option is on, that

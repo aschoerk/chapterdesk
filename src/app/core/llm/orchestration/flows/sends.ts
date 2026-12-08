@@ -527,10 +527,12 @@ export async function startSendElaborateHeld(env: FlowEnv): Promise<HeldRun> {
   });
 
   // The nodes that must be re-hung under the fresh answer: in insert mode the
-  // target and every sibling that follows it (the whole following text).
+  // target and every sibling that follows it (the whole following text). The
+  // chat-lore node materialized in front of the new direction is NOT part of
+  // the following text — it must stay where it is.
   const adoptNodeIds = insertMode
     ? env.chatService.getChildren(parentId)
-        .filter(n => n.id !== question.id)
+        .filter(n => n.id !== question.id && !isChatLoreNode(n))
         .map(n => n.id)
     : undefined;
 

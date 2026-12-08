@@ -1073,8 +1073,92 @@ describe('LLM orchestration — structural flows (branch / insert / regenerate /
     await run.drain();
   });
 
-  it('send-elaborate (HELD): discard drops the prefetched chapter and its nodes', async () => {
-    // The chain prefetches chapter N+1 in the background. If a Stop / "Finish &
+  it('send-elaborate (HELD): INSERT mode sends only the preceding messages and re-hangs the following text', async () => {
+    fetchMock.mockResolvedValueOnce(sseResponse(['Inserted ', 'chapter.']));
+    const chatService = await openChat([
+      makeNode({ id: 'q1', role: 'user', content: 'Chapters' }),
+      makeNode({ id: 'a1', parentId: 'q1', role: 'assistant', content: 'Chapter one.', modelId: 'alpha/model' }),
+      makeNode({ id: 'q2', parentId: 'a1', role: 'user', content: 'Direction two' }),
+      makeNode({ id: 'a2', parentId: 'q2', role: 'assistant', content: 'Chapter two.', isCurrent: true, modelId: 'alpha/model' })
+    ]);
+    // Insert BEFORE chapter two (a2): only q1/a1/q2 precede it.
+    const target = chatService.nodes().find(n => n.id === 'a2')!;
+
+    const runner = TestBed.inject(LlmFlowRunner);
+    const run = await runner.runHeld({
+      chat: api.chats[0],
+      node: target,
+      usecase: 'send-elaborate',
+      vars: {
+        content: 'elaborate on chapter 2',
+        modelId: 'beta/model',
+        providerId: 'prov-1',
+        insertBeforeNodeId: 'a2'
+      }
+    });
+
+    // The new direction is a SIBLING of the target (under q2), not a child.
+    const question = chatService.nodes().find(n => n.role === 'user' && n.content === 'elaborate on chapter 2')!;
+    expect(question.parentId).toBe('q2');
+
+    await run.streamDone;
+
+    // Only the messages PRECEDING the target were sent — chapter two's own
+    // text is NOT in the request.
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body) as { messages: unknown[] };
+    const sent = JSON.stringify(body.messages);
+    expect(sent).toContain('Chapter one.');
+    expect(sent).not.toContain('Chapter two.');
+
+    const slots = await run.finalize();
+    const answerId = slots.flow!.value!.answerNodeId;
+    const answer = chatService.nodes().find(n => n.id === answerId)!;
+    expect(answer.content).toBe('Inserted chapter.');
+
+    // The target (and its following text) was re-hung under the new answer.
+    expect(chatService.nodes().find(n => n.id === 'a2')!.parentId).toBe(answerId);
+    // …and the visible path continues into it.
+    expect(chatService.getActivePath().some(n => n.id === 'a2')).toBe(true);
+    await run.drain();
+  });
+
+  it('send-elaborate (HELD): INSERT mode keeps the chat-lore node in place', async () => {
+    fetchMock.mockResolvedValueOnce(sseResponse(['Inserted ', 'chapter.']));
+    const chatService = await openChat([
+      makeNode({ id: 'q1', role: 'user', content: 'Chapters' }),
+      makeNode({ id: 'a1', parentId: 'q1', role: 'assistant', content: 'Chapter one.', modelId: 'alpha/model' }),
+      makeNode({ id: 'q2', parentId: 'a1', role: 'user', content: 'Direction two' }),
+      makeNode({ id: 'a2', parentId: 'q2', role: 'assistant', content: 'Chapter two.', isCurrent: true, modelId: 'alpha/model' })
+    ]);
+    // A chat-lore node sits in front of the target's direction (q2).
+    await chatService.patchChatMeta(CHAT_ID, { lore: 'Ashley is married.' });
+    await chatService.ensureLoreNodeBefore(CHAT_ID, 'q2');
+    const loreId = chatService.nodes().find(n => n.parentId === 'a1' && n.role === 'lore')!.id;
+
+    const runner = TestBed.inject(LlmFlowRunner);
+    const run = await runner.runHeld({
+      chat: api.chats[0],
+      node: chatService.nodes().find(n => n.id === 'a2')!,
+      usecase: 'send-elaborate',
+      vars: {
+        content: 'elaborate on chapter 2',
+        modelId: 'beta/model',
+        providerId: 'prov-1',
+        insertBeforeNodeId: 'a2'
+      }
+    });
+    await run.streamDone;
+    const slots = await run.finalize();
+    const answerId = slots.flow!.value!.answerNodeId;
+
+    // The lore node was NOT adopted (it is not following text) …
+    expect(chatService.nodes().find(n => n.id === loreId)!.parentId).toBe('a1');
+    // … while the target was re-hung under the new answer.
+    expect(chatService.nodes().find(n => n.id === 'a2')!.parentId).toBe(answerId);
+    await run.drain();
+  });
+
+  it('send-elaborate (HELD): discard drops the prefetched chapter and its nodes', async () => {    // The chain prefetches chapter N+1 in the background. If a Stop / "Finish &
     // stop" ends the chain before that chapter is presented, it must be rolled
     // back — no question, no placeholder answer, no leftover in the tree.
     fetchMock.mockResolvedValueOnce(sseResponse(['Unwanted ', 'chapter.']));

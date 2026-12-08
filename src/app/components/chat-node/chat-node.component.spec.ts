@@ -6078,6 +6078,7 @@ describe('ChatNodeComponent', () => {
         'Continue',
         'Multiple Characters',
         'Elaborate',
+        'Insert chapter before…',
         'Post-process…',
         'Set next read position here',
         'Mark this position (notice)',

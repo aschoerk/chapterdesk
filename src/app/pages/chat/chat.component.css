@@ -604,6 +604,19 @@ body.sidebar-resizing * {
   color: var(--text-muted, #666);
 }
 
+/* INSERT mode badge — the chapter is inserted BEFORE the named section. */
+.elaborate-insert-badge {
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 6px;
+  color: var(--accent, #4f8cff);
+  background: color-mix(in srgb, var(--accent, #4f8cff) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #4f8cff) 40%, transparent);
+  overflow-wrap: anywhere;
+}
+
 .elaborate-field {
   display: flex;
   align-items: center;

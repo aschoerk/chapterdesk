@@ -436,7 +436,6 @@ export class ChatComponent implements
   readonly elaboratePlanCoversRange = this.elaborateDialog.planCoversRange;
   /** INSERT mode: the elaborated chapter is inserted BEFORE a chosen section. */
   readonly elaborateInsertMode = this.elaborateDialog.insertMode;
-  /** Short label of the insert target ("chapter 3" / the section's first line). */
   readonly elaborateInsertLabel = this.elaborateDialog.insertLabel;
   /** Open the "Chapter plan" editor for the plan in effect. */
   readonly editActivePlan = (): Promise<void> => this.elaborateService.editActivePlan();
@@ -1162,7 +1161,6 @@ export class ChatComponent implements
     if (this.isGeneratingStructure()) return;
     this.elaborateService.openElaborateDialog();
   }
-
   cancelElaborate(): void {
     this.elaborateService.cancelElaborate();
   }
@@ -1170,11 +1168,9 @@ export class ChatComponent implements
   /** Clamp the "plan chapters" input (1..50) — templates cannot use Math. */
   readonly setPlanChapters = (value: number | string): void =>
     this.elaborateService.setPlanChapters(value);
-
   /** Toggle "stick to last chapter". */
   readonly onStickLastToggle = (checked: boolean): void =>
     this.elaborateService.onStickLastToggle(checked);
-
   /** Confirm the dialog and run the sequential elaborations. */
   readonly confirmElaborate = (): Promise<void> => this.elaborateService.confirmElaborate();
 

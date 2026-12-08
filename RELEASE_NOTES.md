@@ -34,6 +34,16 @@ check-in messages. For the exhaustive per-commit list see
 - **Continue / Multiple Characters / Elaborate in the chapter context menu** —
   chapter-scoped: they fill a fresh direction right after that chapter instead of
   using the current composer/caret position.
+- **Insert a chapter in the middle of the story** — the chapter context menu's
+  **Insert chapter before…** opens the Elaborate dialog in insert mode: only the
+  messages preceding the chosen section are sent, and that section (with its
+  following text) is re-hung after the new chapter — the same placement the
+  editor's Insert uses.
+- **Editable chapter plans** — the Elaborate dialog's plan line offers **Edit
+  plan…**: add, remove or reorder chapters, edit descriptions, or edit the raw
+  JSON (additional per-chapter fields survive round-trips). Saving can also
+  rewrite the visible chapter list, and editing the list by hand (inline editor,
+  rewrite in place, find & replace) keeps the hidden record in sync.
 - **Automatic sentence completion in chains** — Elaborate inserts a *complete the
   preceding chapter* step when a chapter ends mid-sentence; Continue/Multiple
   Characters do the same with *complete the preceding message*. The number of

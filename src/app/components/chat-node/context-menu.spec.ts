@@ -19,6 +19,7 @@ const LABELS: Record<string, string> = {
   'node.ctxContinue': 'Continue',
   'node.ctxSwitchCharacters': 'Multiple Characters',
   'node.ctxElaborate': 'Elaborate',
+  'node.ctxInsertChapter': 'Insert chapter before…',
   'node.ctxPostprocess': 'Post-process…',
   'node.ctxChapterDescriptions': 'Chapter descriptions',
   'node.ctxStoryConcept': 'Story concept',
@@ -47,7 +48,7 @@ function ctx(
     storyConcept: noop,
     clearReadPosition: noop, markPosition: noop, markSelection: noop,
     remove: noop, delete: noop, continueChapter: noop, switchCharactersChapter: noop,
-    elaborate: noop, postprocess: noop,
+    elaborate: noop, insertChapter: noop, postprocess: noop,
   };
   return {
     node: makeNode({ role: 'assistant', content: 'Chapter' }),
@@ -120,7 +121,7 @@ describe('buildCtxMenuItems (chat-node context menu)', () => {
     expect(labels(items)).toEqual([
       'Copy', 'Edit', 'Rewrite selection…', 'Prior versions', 'Compare versions…', 'Compare siblings…',
       'Add heading', 'Regenerate', 'Rewrite in place', 'Illustrate', 'Create image of selection…',
-      'Continue', 'Multiple Characters', 'Elaborate', 'Post-process…',
+      'Continue', 'Multiple Characters', 'Elaborate', 'Insert chapter before…', 'Post-process…',
       'Set next read position here', 'Mark this position (notice)', 'Add notice to the marked text',
       'Remove section', 'Delete section & following',
     ]);
