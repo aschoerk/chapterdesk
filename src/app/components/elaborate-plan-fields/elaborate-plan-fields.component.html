@@ -1,0 +1,62 @@
+<!-- Chapter descriptions → temporary lore.
+     Sends the matching description (+ following ones up to the chosen count)
+     with each elaboration; nothing is written to the lore. -->
+<div class="elaborate-plan">
+  <label class="elaborate-field elaborate-stick"
+         [title]="i18n().t('chat.elaboratePlanTitle')">
+    <input type="checkbox"
+           [ngModel]="usePlan()"
+           [disabled]="candidates().length === 0"
+           (ngModelChange)="usePlanChange.emit($event)" />
+    <span>{{ i18n().t('chat.elaboratePlan') }}</span>
+  </label>
+
+  @if (candidates().length === 0) {
+    <p class="elaborate-plan-missing">{{ i18n().t('chat.elaboratePlanMissing') }}</p>
+  } @else if (usePlan()) {
+    <div class="elaborate-plan-fields">
+      <label class="elaborate-field compact">
+        <span>{{ i18n().t('chat.elaboratePlanChapters') }}</span>
+        <input type="number" min="1" max="50"
+               [ngModel]="planChapters()"
+               (ngModelChange)="onChaptersInput($event)"
+               [title]="i18n().t('chat.elaboratePlanChaptersTitle')" />
+      </label>
+      @if (candidates().length > 1) {
+        <label class="elaborate-field">
+          <span>{{ i18n().t('chat.elaboratePlanSource') }}</span>
+          <select [ngModel]="planNodeId()"
+                  (ngModelChange)="planNodeIdChange.emit($event)"
+                  [title]="i18n().t('chat.elaboratePlanSourceTitle')">
+            <option [ngValue]="null">{{ i18n().t('chat.elaboratePlanNewest') }}</option>
+            @for (candidate of candidates(); track candidate.node.id) {
+              <option [ngValue]="candidate.node.id">
+                {{ candidate.label }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    @if (activePlanLabel()) {
+      <p class="elaborate-plan-meta">
+        {{ i18n().t('chat.elaboratePlanSource') }}:
+        <strong>{{ activePlanLabel() }}</strong>
+        @if (!coversRange()) {
+          <span class="elaborate-plan-warn">
+            {{ i18n().t('chat.elaboratePlanNoMatch', {
+                 first: first(),
+                 last: last(),
+                 range: activePlanLabel()
+               }) }}
+          </span>
+        }
+        <button class="btn small elaborate-plan-edit" type="button"
+                (click)="editPlan.emit()"
+                [title]="i18n().t('chat.elaboratePlanEditTitle')">
+          {{ i18n().t('chat.elaboratePlanEdit') }}
+        </button>
+      </p>
+    }
+  }
+</div>

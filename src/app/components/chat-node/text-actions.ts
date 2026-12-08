@@ -13,6 +13,7 @@ import { buildIllustrationAttachments } from '../../core/llm/orchestration';
 import { parseSuggestionVariants } from '../../core/llm/orchestration/evaluators';
 import { markFragmentInSource } from '../../core/util/mark-fragment';
 import { newId } from '../../core/util/helpers';
+import { syncPlanRecord } from '../../core/llm/chapter-plan-sync';
 import { NodeActionState } from './node-action-state';
 import type { EditorController } from './editor-controller';
 import type { IllustrationController } from './illustration-controller';
@@ -533,10 +534,15 @@ export class TextActionsController {
   }
 
   /** Persist a new version of the node with `text` (keeps the attachments). */
-  private writeText(chatId: string, node: ChatNode, text: string): Promise<ChatNode> {
-    return node.role === 'assistant' || node.role === 'system' || node.role === 'structural'
-      ? this.chatService.editAssistant(chatId, node.id, text, node.attachments || [])
-      : this.chatService.editUser(chatId, node.id, text, node.attachments || []);
+  private async writeText(chatId: string, node: ChatNode, text: string): Promise<ChatNode> {
+    const saved = node.role === 'assistant' || node.role === 'system' || node.role === 'structural'
+      ? await this.chatService.editAssistant(chatId, node.id, text, node.attachments || [])
+      : await this.chatService.editUser(chatId, node.id, text, node.attachments || []);
+    // Keep a chapter-description list's record in sync with the new prose.
+    if (node.role !== 'user') {
+      await syncPlanRecord(this.chatService, chatId, saved.id, text);
+    }
+    return saved;
   }
 }
 

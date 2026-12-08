@@ -7,6 +7,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { ToastService } from '../../core/toast/toast.service';
 import { PromptDefaultsService } from '../../core/prompts/prompt-defaults.service';
 import { ModelEntry } from '../../models/chat-config';
+import { syncPlanRecord } from '../../core/llm/chapter-plan-sync';
 import { NodeActionState } from './node-action-state';
 
 /** Editing modes of the card. `user` = the user opened it, `auto` = the
@@ -326,6 +327,11 @@ export class EditorController {
       }
       // Re-target the card to the new version BEFORE closing (the id changes).
       host.onActivated(saved.id);
+      // A chapter-description list keeps its machine-readable record in sync
+      // with the edited prose (a no-op for every other node).
+      if (node.role !== 'user') {
+        await syncPlanRecord(this.chatService, chatId, saved.id, newContent);
+      }
       this.closeEditor();
       // The textarea is gone and the full chapter is rendered — put the view
       // back at the sentence the user was editing.

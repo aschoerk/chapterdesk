@@ -21,6 +21,7 @@ import { ChatNode } from '../../models/chat';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { enumerateStoryDocuments, isUsableNode, storyNodeTimestamp } from '../../core/chat/story-paths';
 import { isPromptRecordAttachment } from '../../core/llm/llm-message';
+import { syncPlanRecord } from '../../core/llm/chapter-plan-sync';
 import { SearchReplaceComponent } from '../../components/search-replace/search-replace.component';
 import { SearchReplaceService, SearchReplaceSession } from '../../core/search-replace/search-replace.service';
 import { highlightMatchesIn } from '../../core/search-replace/search-utils';
@@ -623,6 +624,8 @@ export class ChatReaderComponent implements OnInit, OnDestroy {
     if (!chatId) return;
     for (const u of updates) {
       await this.chatService.patchNode(chatId, u.key, { content: u.text });
+      // A replaced chapter-description list keeps its record in sync.
+      await syncPlanRecord(this.chatService, chatId, u.key, u.text);
     }
   }
 

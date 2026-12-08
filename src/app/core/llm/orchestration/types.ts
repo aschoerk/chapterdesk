@@ -361,6 +361,13 @@ export interface UsecaseVars {
    * `chat.lore`.
    */
   loreExtra?: string;
+  /**
+   * `send-elaborate` INSERT mode: insert the elaborated chapter BEFORE this
+   * node instead of appending at the end. Only the messages PRECEDING it are
+   * sent, and the node (with its whole following text) is re-hung under the
+   * new answer — the same placement the editor's Insert uses.
+   */
+  insertBeforeNodeId?: string;
   /** Structural flows: the director/instruction text for `send-prepend`. */
   directorText?: string;
   /** Structural flows: pre-built following-chapters text for `send-prepend`. */

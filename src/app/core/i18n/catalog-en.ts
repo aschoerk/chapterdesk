@@ -228,6 +228,9 @@ export const EN = {
       'Edit the post-processing instruction + model without starting a revision (works whether or not a configuration already exists).',
     elaborateHint:
       'The last answer describes chapters 1..n. Elaborate each chosen chapter — optionally from the point of view of named characters (comma separated).',
+    elaborateInsertHint:
+      'Insert mode: the elaborated chapter is inserted BEFORE the chosen section. Only the messages preceding it are sent to the model, and the section’s following text is kept after the new chapter.',
+    elaborateInsertBadge: 'Insert before “{{label}}”',
     elaborateFirst: 'First chapter',
     elaborateLast: 'Last chapter',
     elaboratePrefix: 'Chapter number prefix',
@@ -256,6 +259,10 @@ export const EN = {
       'No chapter description list found in this story. Create one with “Chapter descriptions” first, or write a numbered list.',
     elaboratePlanNoMatch:
       'The chapter list ({{range}}) does not cover chapters {{first}}–{{last}} — nothing was added to the lore.',
+    elaboratePlanEdit: 'Edit plan…',
+    elaboratePlanEditTitle:
+      'Adapt the chapter plan: add, remove or reorder chapters, edit the descriptions, or edit the raw JSON.',
+    elaboratePlanSaved: 'Chapter plan updated.',
     elaboratePreviewLabel: 'Prompt preview',
     elaboratePreviewCount: 'will be elaborated {{count}} times',
     elaborateProgress: 'Chapter {{current}} → {{total}}',
@@ -697,6 +704,7 @@ export const EN = {
     ctxContinue: 'Continue',
     ctxSwitchCharacters: 'Multiple Characters',
     ctxElaborate: 'Elaborate',
+    ctxInsertChapter: 'Insert chapter before…',
     ctxPostprocess: 'Post-process…',
     postprocessTitle: 'Post-process chapter',
     postprocessHint:
@@ -769,6 +777,24 @@ export const EN = {
     goalPh: 'Describe what should be achieved by the text described by the chapters…',
     send: 'Send & generate',
     modelMissing: 'No model is available to generate the chapter descriptions',
+  },
+  chapterPlanDialog: {
+    title: 'Chapter plan',
+    hint: 'Adapt the chapter plan that elaborations use as temporary lore. Add, remove or reorder chapters and edit their descriptions — or switch to the raw JSON to maintain additional fields.',
+    chapterTitle: 'Chapter number',
+    textPlaceholder: 'Heading — description',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    removeRow: 'Remove chapter',
+    addRow: 'Add chapter',
+    writeList: 'Also update the visible chapter list',
+    jsonMode: 'Edit raw JSON (advanced)',
+    jsonLabel: 'Chapter plan JSON',
+    jsonInvalid: 'Invalid JSON: {{error}}',
+    jsonShape: 'The JSON does not look like a chapter plan (it needs an "entries" array with chapter + text).',
+    empty: 'The plan needs at least one chapter with a description.',
+    previewLabel: 'Preview of the visible list',
+    removeRecord: 'Remove plan',
   },
   storyConceptDialog: {
     title: 'Design a story concept',

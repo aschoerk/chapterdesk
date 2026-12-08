@@ -232,6 +232,9 @@ export const DE: typeof EN = {
       'Anweisung + Modell der Nachbearbeitung bearbeiten, ohne eine Überarbeitung zu starten (funktioniert auch, wenn schon eine Einstellung gespeichert ist).',
     elaborateHint:
       'Die letzte Antwort beschreibt die Kapitel 1..n. Arbeiten Sie jedes gewählte Kapitel aus — optional aus der Sicht der genannten Figuren (durch Kommas getrennt).',
+    elaborateInsertHint:
+      'Einfüge-Modus: Das ausgearbeitete Kapitel wird VOR dem gewählten Abschnitt eingefügt. Nur die davorliegenden Nachrichten werden an das Modell gesendet, und der Folgetext des Abschnitts bleibt hinter dem neuen Kapitel erhalten.',
+    elaborateInsertBadge: 'Vor „{{label}}“ einfügen',
     elaborateFirst: 'Erstes Kapitel',
     elaborateLast: 'Letztes Kapitel',
     elaboratePrefix: 'Kapitelnummer-Präfix',
@@ -259,6 +262,10 @@ export const DE: typeof EN = {
       'In dieser Geschichte wurde keine Kapitelbeschreibungsliste gefunden. Erstellen Sie zuerst eine über „Kapitelbeschreibungen“ oder schreiben Sie eine nummerierte Liste.',
     elaboratePlanNoMatch:
       'Die Kapitelliste ({{range}}) deckt die Kapitel {{first}}–{{last}} nicht ab — es wurde nichts zur Lore hinzugefügt.',
+    elaboratePlanEdit: 'Plan bearbeiten…',
+    elaboratePlanEditTitle:
+      'Den Kapitelplan anpassen: Kapitel hinzufügen, entfernen oder umsortieren, Beschreibungen ändern oder das rohe JSON bearbeiten.',
+    elaboratePlanSaved: 'Kapitelplan aktualisiert.',
     elaboratePreviewLabel: 'Prompt-Vorschau',
     elaboratePreviewCount: 'wird {{count}}-mal ausgearbeitet',
     elaborateProgress: 'Kapitel {{current}} → {{total}}',
@@ -702,6 +709,7 @@ export const DE: typeof EN = {
     ctxContinue: 'Weiter',
     ctxSwitchCharacters: 'Mehrere Charaktere',
     ctxElaborate: 'Ausarbeiten',
+    ctxInsertChapter: 'Kapitel davor einfügen…',
     ctxPostprocess: 'Nachbearbeiten…',
     postprocessTitle: 'Kapitel nachbearbeiten',
     postprocessHint:
@@ -774,6 +782,24 @@ export const DE: typeof EN = {
     goalPh: 'Beschreiben Sie, was durch den von den Kapiteln beschriebenen Text erreicht werden soll…',
     send: 'Senden & erzeugen',
     modelMissing: 'Kein Modell zum Erzeugen der Kapitelbeschreibungen verfügbar',
+  },
+  chapterPlanDialog: {
+    title: 'Kapitelplan',
+    hint: 'Den Kapitelplan anpassen, den Ausarbeitungen als vorübergehende Lore verwenden. Kapitel hinzufügen, entfernen oder umsortieren und Beschreibungen ändern — oder auf das rohe JSON umschalten, um zusätzliche Felder zu pflegen.',
+    chapterTitle: 'Kapitelnummer',
+    textPlaceholder: 'Überschrift — Beschreibung',
+    moveUp: 'Nach oben',
+    moveDown: 'Nach unten',
+    removeRow: 'Kapitel entfernen',
+    addRow: 'Kapitel hinzufügen',
+    writeList: 'Auch die sichtbare Kapitelliste aktualisieren',
+    jsonMode: 'Rohes JSON bearbeiten (fortgeschritten)',
+    jsonLabel: 'Kapitelplan-JSON',
+    jsonInvalid: 'Ungültiges JSON: {{error}}',
+    jsonShape: 'Das JSON sieht nicht wie ein Kapitelplan aus (es braucht ein „entries“-Array mit chapter + text).',
+    empty: 'Der Plan braucht mindestens ein Kapitel mit Beschreibung.',
+    previewLabel: 'Vorschau der sichtbaren Liste',
+    removeRecord: 'Plan entfernen',
   },
   storyConceptDialog: {
     title: 'Story-Konzept entwerfen',

@@ -6,7 +6,16 @@ import { LastModelService } from '../settings/last-model.service';
 import { SettingsService } from '../settings/settings.service';
 import { PromptDefaultsService } from '../prompts/prompt-defaults.service';
 import { LlmUseCaseRunner } from '../llm/orchestration';
-import { chapterPlanLabel, chapterPlanSlice } from '../llm/chapter-plan';
+import {
+  chapterPlanFromEntries,
+  chapterPlanLabel,
+  chapterPlanRecord,
+  chapterPlanSlice,
+  isChapterPlanRecordAttachment,
+  renderChapterPlan,
+  replaceChapterListSection,
+} from '../llm/chapter-plan';
+import { ChapterPlanDialogService } from './chapter-plan-dialog.service';
 import type { HeldRun } from '../llm/orchestration/flows/env';
 import { RevealQueue } from '../llm/reveal-queue';
 import { ToastService } from '../toast/toast.service';
@@ -21,9 +30,11 @@ import { PostprocessService } from './postprocess.service';
  * `ChatComponent` (thin delegates that forward to the service).
  */
 export interface ChatElaborateActions {
-  openElaborateDialog(): void;
+  openElaborateDialog(anchor?: ChatNode, insertBefore?: ChatNode): void;
   cancelElaborate(): void;
   setPlanChapters(value: number | string): void;
+  /** Open the "Chapter plan" editor for the plan in effect. */
+  editActivePlan(): Promise<void>;
   onStickLastToggle(checked: boolean): void;
   confirmElaborate(): Promise<void>;
   readonly isElaborating: Signal<boolean>;
@@ -39,6 +50,8 @@ export interface ChatElaborateActions {
 @Injectable({ providedIn: 'root' })
 export class ChatElaborateService implements ChatElaborateActions {
   private readonly dialog = inject(ChatElaborateDialogService);
+  /** The "Chapter plan" editor (adapt the plan record of a list answer). */
+  private readonly planDialog = inject(ChapterPlanDialogService);
   /** Per-batch-step post-processing (revises each finished chapter in place). */
   private readonly postprocess = inject(PostprocessService);
   private readonly chatService = inject(ChatService);
@@ -69,8 +82,12 @@ export class ChatElaborateService implements ChatElaborateActions {
    * `anchor` (an assistant chapter right-clicked in a node context menu) the
    * elaboration anchors AT that chapter: First/Last default to its chapter
    * number and the chain starts below it.
+   *
+   * With `insertBefore` the dialog opens in INSERT mode: the elaborated
+   * chapter is inserted BEFORE that node (only the preceding messages are
+   * sent, and the node's following text is re-hung under the new answer).
    */
-  openElaborateDialog(anchor?: ChatNode): void {
+  openElaborateDialog(anchor?: ChatNode, insertBefore?: ChatNode): void {
     this.anchorOverride = anchor ?? null;
     const chatId = this.chatService.currentChatId();
     if (!chatId || this.isElaborating()) return;
@@ -79,6 +96,10 @@ export class ChatElaborateService implements ChatElaborateActions {
       alert(this.i18n.t('chat.elaborateNoAnchor'));
       return;
     }
+
+    // INSERT mode is set from the node the dialog was opened on; a normal
+    // open always clears it.
+    this.dialog.insertBeforeNodeId.set(insertBefore?.id ?? null);
 
     // Each chat keeps its own state (not a global default).
     const state = this.dialog.loadState(chatId);
@@ -114,6 +135,45 @@ export class ChatElaborateService implements ChatElaborateActions {
   /** Clamp the "plan chapters" input (1..50) — templates cannot use Math. */
   setPlanChapters(value: number | string): void {
     this.dialog.setPlanChapters(value);
+  }
+
+  /**
+   * Open the "Chapter plan" editor for the plan in effect. On confirm the
+   * node's `chapter-plan.json` record is replaced (and, when requested, the
+   * visible chapter list is rewritten from the edited entries). The node is
+   * versioned, so the previous plan stays recoverable under Prior versions.
+   */
+  async editActivePlan(): Promise<void> {
+    const node = this.dialog.activePlanNode();
+    const plan = this.dialog.activePlan();
+    const chatId = this.chatService.currentChatId();
+    if (!node || !plan || !chatId) return;
+
+    const result = await this.planDialog.open({
+      chatId,
+      nodeId: node.id,
+      content: node.content ?? '',
+      plan,
+    });
+    if (!result) return;
+
+    const kept = (node.attachments ?? []).filter(a => !isChapterPlanRecordAttachment(a));
+    const attachments = result.removeRecord
+      ? kept
+      : [...kept, chapterPlanRecord(chapterPlanFromEntries(result.entries, plan))];
+    const content = result.writeList && !result.removeRecord
+      ? replaceChapterListSection(node.content ?? '', renderChapterPlan(result.entries))
+      : node.content ?? '';
+
+    try {
+      const saved = await this.chatService.editAssistant(chatId, node.id, content, attachments);
+      // The version id changed — keep the user's plan choice pointing at it.
+      this.dialog.planNodeId.set(saved.id);
+      this.toast.success(this.i18n.t('chat.elaboratePlanSaved'));
+    } catch (err: any) {
+      console.error(err);
+      this.toast.error(this.i18n.t('node.saveFailed', { error: err?.message || err }));
+    }
   }
 
   /** Toggle "stick to last chapter". While checked the First/Last fields are
@@ -213,6 +273,11 @@ export class ChatElaborateService implements ChatElaborateActions {
 
     const anchor = this.anchorOverride ?? this.activeTreeAssistantNode();
     if (!anchor) return;
+
+    // INSERT mode: the chapter is inserted BEFORE the node the dialog was
+    // opened on. The flow derives the sibling parent from that node itself;
+    // the anchor only serves as the fallback context node for the first step.
+    const insertBeforeNodeId = this.dialog.insertBeforeNodeId() ?? undefined;
 
     const resolved = this.resolveSelectedElaborateModel();
     if (!resolved) {
@@ -382,7 +447,8 @@ export class ChatElaborateService implements ChatElaborateActions {
       const startStep = async (
         prompt: string,
         loreExtra: string,
-        prev?: HeldRun
+        prev?: HeldRun,
+        insertBeforeNodeId?: string,
       ): Promise<HeldRun> => {
         // The anchor for each step is the answer node of the previous one
         // (the first anchor is the visible tree's last assistant answer).
@@ -399,6 +465,10 @@ export class ChatElaborateService implements ChatElaborateActions {
             providerId: model.providerId,
             // TEMPORARY lore section: this chapter's plan entry + the next N.
             ...(loreExtra ? { loreExtra } : {}),
+            // INSERT mode (first step only): insert the chapter BEFORE this
+            // node — only the preceding messages are sent and the node's whole
+            // following text is re-hung under the new answer.
+            ...(insertBeforeNodeId ? { insertBeforeNodeId } : {}),
             // The previous chapter's reveal pump clamps its node's displayed
             // content to the revealed slice while its tail is still pacing —
             // pass the FULL text so this chapter's context is never truncated.
@@ -414,9 +484,15 @@ export class ChatElaborateService implements ChatElaborateActions {
       // The FIRST chapter is the queue head — it reveals live as it streams.
       // Every later chapter is prefetched as a background slot.
       this.chatService.batchProgress.set({ current: prompts[0].chapter, total: last, unit: 'chapter' });
+      // INSERT mode: only the FIRST step inserts before the target; the rest
+      // chain on normally (the target's following text was re-hung under the
+      // first answer, so later chapters continue after it).
+      const insertBeforeNodeId = this.dialog.insertBeforeNodeId() ?? undefined;
       let current: HeldRun | null = await startStep(
         prompts[0].prompt,
         prompts[0].loreExtra,
+        undefined,
+        insertBeforeNodeId,
       );
       for (let i = 1; i < prompts.length; i++) {
         // Wait for the current chapter's LLM to STOP, then finalize it — the

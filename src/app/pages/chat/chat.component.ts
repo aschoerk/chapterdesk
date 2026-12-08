@@ -42,13 +42,14 @@ import { ChatPacedReadService } from '../../core/chat/chat-paced-read.service';
 import { ChatNavActionsService, type ChatNavActions } from '../../core/chat/chat-nav-actions.service';
 import { ChatMarksService, type ChatMarksActions } from '../../core/chat/chat-marks.service';
 import { ChatNavBarComponent } from '../../components/chat-nav-bar/chat-nav-bar.component';
+import { ElaboratePlanFieldsComponent } from '../../components/elaborate-plan-fields/elaborate-plan-fields.component';
 import { ModelSelectComponent } from '../../components/model-select/model-select.component';
 import { ZoomService } from '../../core/settings/zoom.service';
 
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, ChatTitleEditorComponent, ChatNodeComponent, SideBarComponent, ChatParametersEditorComponent, SearchReplaceComponent, ChatNavBarComponent, ModelSelectComponent],
+  imports: [CommonModule, FormsModule, ChatTitleEditorComponent, ChatNodeComponent, SideBarComponent, ChatParametersEditorComponent, SearchReplaceComponent, ChatNavBarComponent, ElaboratePlanFieldsComponent, ModelSelectComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.css',
   // The navbar context menus + the search/name glue + the navbar operations
@@ -431,9 +432,14 @@ export class ChatComponent implements
   readonly elaboratePlanChapters = this.elaborateDialog.planChapters;
   readonly elaboratePlanNodeId = this.elaborateDialog.planNodeId;
   readonly elaboratePlanCandidates = this.elaborateDialog.planCandidates;
-  readonly elaborateActivePlan = this.elaborateDialog.activePlan;
   readonly elaborateActivePlanLabel = this.elaborateDialog.activePlanLabel;
   readonly elaboratePlanCoversRange = this.elaborateDialog.planCoversRange;
+  /** INSERT mode: the elaborated chapter is inserted BEFORE a chosen section. */
+  readonly elaborateInsertMode = this.elaborateDialog.insertMode;
+  /** Short label of the insert target ("chapter 3" / the section's first line). */
+  readonly elaborateInsertLabel = this.elaborateDialog.insertLabel;
+  /** Open the "Chapter plan" editor for the plan in effect. */
+  readonly editActivePlan = (): Promise<void> => this.elaborateService.editActivePlan();
 
   /** Sidebar drag — state + persistence live in ChatLayoutPrefsService. */
   startSidebarResize(event: PointerEvent) {
@@ -1162,19 +1168,15 @@ export class ChatComponent implements
   }
 
   /** Clamp the "plan chapters" input (1..50) — templates cannot use Math. */
-  setPlanChapters(value: number | string): void {
+  readonly setPlanChapters = (value: number | string): void =>
     this.elaborateService.setPlanChapters(value);
-  }
 
   /** Toggle "stick to last chapter". */
-  onStickLastToggle(checked: boolean): void {
+  readonly onStickLastToggle = (checked: boolean): void =>
     this.elaborateService.onStickLastToggle(checked);
-  }
 
   /** Confirm the dialog and run the sequential elaborations. */
-  confirmElaborate(): Promise<void> {
-    return this.elaborateService.confirmElaborate();
-  }
+  readonly confirmElaborate = (): Promise<void> => this.elaborateService.confirmElaborate();
 
   // ------------------------------------------------------------------
   // Step post-processing — revise every finished batch step immediately

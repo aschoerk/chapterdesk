@@ -27,7 +27,7 @@ import {
  * alive with interim `102 Processing` responses while it waits, so the only
  * remaining ceiling is this client-side cap.
  */
-const TEXT_TIMEOUT_MS = 5 * 60_000;
+const TEXT_TIMEOUT_MS = 20 * 60_000;
 const IMAGE_TIMEOUT_MS = 30 * 60_000;
 
 export interface ProviderRef {

@@ -500,7 +500,14 @@
               <div class="elaborate-dialog" role="dialog" aria-modal="true"
                    [attr.aria-label]="i18n.t('chat.elaborateTitle')">
                 <h3>{{ i18n.t('chat.elaborateTitle') }}</h3>
-                <p class="elaborate-hint">{{ i18n.t('chat.elaborateHint') }}</p>
+                @if (elaborateInsertMode()) {
+                  <p class="elaborate-insert-badge">
+                    {{ i18n.t('chat.elaborateInsertBadge', { label: elaborateInsertLabel() }) }}
+                  </p>
+                  <p class="elaborate-hint">{{ i18n.t('chat.elaborateInsertHint') }}</p>
+                } @else {
+                  <p class="elaborate-hint">{{ i18n.t('chat.elaborateHint') }}</p>
+                }
 
                 <div class="elaborate-row" [class.disabled]="elaborateStickLast()">
                   <label class="elaborate-field compact">
@@ -564,64 +571,22 @@
                   <span>{{ i18n.t('chat.elaboratePostprocess') }}</span>
                 </label>
 
-                <!-- Chapter descriptions → temporary lore.
-                     Sends the matching description (+ following ones up to the
-                     chosen count) with each elaboration; nothing is written to
-                     the lore. -->
-                <div class="elaborate-plan">
-                  <label class="elaborate-field elaborate-stick"
-                         [title]="i18n.t('chat.elaboratePlanTitle')">
-                    <input type="checkbox"
-                           [ngModel]="elaborateUsePlan()"
-                           [disabled]="elaboratePlanCandidates().length === 0"
-                           (ngModelChange)="elaborateUsePlan.set($event)" />
-                    <span>{{ i18n.t('chat.elaboratePlan') }}</span>
-                  </label>
-
-                  @if (elaboratePlanCandidates().length === 0) {
-                    <p class="elaborate-plan-missing">{{ i18n.t('chat.elaboratePlanMissing') }}</p>
-                  } @else if (elaborateUsePlan()) {
-                    <div class="elaborate-plan-fields">
-                      <label class="elaborate-field compact">
-                        <span>{{ i18n.t('chat.elaboratePlanChapters') }}</span>
-                        <input type="number" min="1" max="50"
-                               [ngModel]="elaboratePlanChapters()"
-                               (ngModelChange)="setPlanChapters($event)"
-                               [title]="i18n.t('chat.elaboratePlanChaptersTitle')" />
-                      </label>
-                      @if (elaboratePlanCandidates().length > 1) {
-                        <label class="elaborate-field">
-                          <span>{{ i18n.t('chat.elaboratePlanSource') }}</span>
-                          <select [ngModel]="elaboratePlanNodeId()"
-                                  (ngModelChange)="elaboratePlanNodeId.set($event)"
-                                  [title]="i18n.t('chat.elaboratePlanSourceTitle')">
-                            <option [ngValue]="null">{{ i18n.t('chat.elaboratePlanNewest') }}</option>
-                            @for (candidate of elaboratePlanCandidates(); track candidate.node.id) {
-                              <option [ngValue]="candidate.node.id">
-                                {{ candidate.label }}
-                              </option>
-                            }
-                          </select>
-                        </label>
-                      }
-                    </div>
-                    @if (elaborateActivePlan()) {
-                      <p class="elaborate-plan-meta">
-                        {{ i18n.t('chat.elaboratePlanSource') }}:
-                        <strong>{{ elaborateActivePlanLabel() }}</strong>
-                        @if (!elaboratePlanCoversRange()) {
-                          <span class="elaborate-plan-warn">
-                            {{ i18n.t('chat.elaboratePlanNoMatch', {
-                                 first: elaborateFirst(),
-                                 last: elaborateLast(),
-                                 range: elaborateActivePlanLabel()
-                               }) }}
-                          </span>
-                        }
-                      </p>
-                    }
-                  }
-                </div>
+                <!-- Chapter descriptions → temporary lore (extracted
+                     component: the page template is at its size budget). -->
+                <app-elaborate-plan-fields
+                  [i18n]="i18n"
+                  [usePlan]="elaborateUsePlan()"
+                  [planChapters]="elaboratePlanChapters()"
+                  [planNodeId]="elaboratePlanNodeId()"
+                  [candidates]="elaboratePlanCandidates()"
+                  [activePlanLabel]="elaborateActivePlanLabel()"
+                  [coversRange]="elaboratePlanCoversRange()"
+                  [first]="elaborateFirst()"
+                  [last]="elaborateLast()"
+                  (usePlanChange)="elaborateUsePlan.set($event)"
+                  (planChaptersChange)="setPlanChapters($event)"
+                  (planNodeIdChange)="elaboratePlanNodeId.set($event)"
+                  (editPlan)="editActivePlan()" />
 
                 @if (elaboratePreview(); as preview) {
                   <div class="elaborate-preview">

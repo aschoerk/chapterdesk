@@ -1,0 +1,210 @@
+.cp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  /* A few lines of distance to the window border on every side. */
+  padding: 2.5rem 1.5rem;
+  box-sizing: border-box;
+}
+
+/* The dialog NEVER grows past the window: it is a flex column whose middle
+   (`.cp-body`) scrolls, so the title and the action row always stay visible. */
+.cp-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(46rem, 100%);
+  /* Always fits the window (the backdrop padding keeps a few lines of
+     distance to the border); the body flexes between the fixed parts. */
+  height: min(44rem, 100%);
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel, #fff);
+  color: var(--text, #111);
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  box-sizing: border-box;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* The only scrolling area — the chapter table / JSON editor. */
+.cp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Reserve room for the scrollbar so the row buttons never sit under it. */
+  padding-right: 0.9rem;
+  box-sizing: border-box;
+}
+
+/* JSON mode: the editor fills the whole body instead of a fixed row count. */
+.cp-body-json {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cp-field-json {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 0;
+}
+
+.cp-field-json .cp-json {
+  flex: 1 1 auto;
+  min-height: 8rem;
+  height: 100%;
+  resize: none;
+}
+
+/* Options row — outside the scroll area, always reachable. */
+.cp-options {
+  flex: 0 0 auto;
+  padding-top: 0.5rem;
+}
+
+.cp-dialog h3 {
+  flex: 0 0 auto;
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.cp-hint {
+  flex: 0 0 auto;
+  margin: 0 0 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted, #666);
+}
+
+.cp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+}
+
+.cp-label {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.cp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.cp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.cp-chapter {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: 6px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.cp-text,
+.cp-json {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: 6px;
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.cp-json {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+
+.cp-row-actions {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.cp-row-actions .btn {
+  flex: 0 0 auto;
+  width: 1.9rem;
+  min-width: 1.9rem;
+  padding: 0.15rem 0;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.cp-add {
+  margin-bottom: 0.6rem;
+}
+
+.cp-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.cp-check input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent, #4f8cff);
+}
+
+.cp-preview {
+  margin-bottom: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.cp-preview pre {
+  margin: 0.35rem 0 0;
+  padding: 0.5rem 0.6rem;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  border: 1px dashed var(--border, #ddd);
+  border-radius: 6px;
+  background: var(--panel-soft, #fafafa);
+}
+.cp-error {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  color: var(--color-danger, #c0392b);
+}
+
+.cp-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border, #e5e5e5);
+}
+
+.cp-spacer {
+  flex: 1 1 auto;
+}

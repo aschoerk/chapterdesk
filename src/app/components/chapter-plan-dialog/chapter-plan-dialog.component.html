@@ -1,0 +1,98 @@
+@if (dialog.current(); as d) {
+  <div
+    class="cp-backdrop"
+    (click)="onBackdrop($event)"
+    (mousedown)="onBackdropMousedown($event)"
+    (keydown)="onKey($event)"
+    tabindex="0"
+  >
+    <div
+      class="cp-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="cp-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h3 id="cp-title">{{ i18n.t('chapterPlanDialog.title') }}</h3>
+      <p class="cp-hint">{{ i18n.t('chapterPlanDialog.hint') }}</p>
+
+      <!-- Only this area scrolls: the dialog itself always fits the window,
+           so the title, the options and the action row stay visible. -->
+      <div class="cp-body" [class.cp-body-json]="jsonMode()">
+      @if (jsonMode()) {
+        <label class="cp-field cp-field-json">
+          <span class="cp-label">{{ i18n.t('chapterPlanDialog.jsonLabel') }}</span>
+          <textarea class="cp-json"
+                    [ngModel]="jsonDraft()"
+                    (ngModelChange)="onJsonInput($event)"></textarea>
+        </label>
+        @if (jsonError()) {
+          <p class="cp-error">{{ jsonError() }}</p>
+        }
+      } @else {
+        <div class="cp-rows">
+          @for (row of rows(); track $index) {
+            <div class="cp-row">
+              <input class="cp-chapter" type="number" min="1" step="1"
+                     [ngModel]="row.chapter"
+                     (ngModelChange)="setChapter($index, $event)"
+                     [title]="i18n.t('chapterPlanDialog.chapterTitle')" />
+              <textarea class="cp-text" rows="2"
+                        [ngModel]="row.text"
+                        (ngModelChange)="setText($index, $event)"
+                        [placeholder]="i18n.t('chapterPlanDialog.textPlaceholder')"></textarea>
+              <div class="cp-row-actions">
+                <button class="btn small" type="button" (click)="moveUp($index)"
+                        [disabled]="$first" [title]="i18n.t('chapterPlanDialog.moveUp')">↑</button>
+                <button class="btn small" type="button" (click)="moveDown($index)"
+                        [disabled]="$last" [title]="i18n.t('chapterPlanDialog.moveDown')">↓</button>
+                <button class="btn small danger" type="button" (click)="removeRow($index)"
+                        [title]="i18n.t('chapterPlanDialog.removeRow')">✕</button>
+              </div>
+            </div>
+          }
+        </div>
+        <button class="btn small cp-add" type="button" (click)="addRow()">
+          {{ i18n.t('chapterPlanDialog.addRow') }}
+        </button>
+        @if (jsonError()) {
+          <p class="cp-error">{{ jsonError() }}</p>
+        }
+        @if (preview()) {
+          <details class="cp-preview">
+            <summary>{{ i18n.t('chapterPlanDialog.previewLabel') }}</summary>
+            <pre>{{ preview() }}</pre>
+          </details>
+        }
+      }
+      </div><!-- /.cp-body -->
+
+      <!-- Options stay OUTSIDE the scroll area so they are always reachable. -->
+      <div class="cp-options">
+        <label class="cp-check">
+          <input type="checkbox" [ngModel]="writeList()"
+                 (ngModelChange)="writeList.set($event)" />
+          <span>{{ i18n.t('chapterPlanDialog.writeList') }}</span>
+        </label>
+
+        <label class="cp-check">
+          <input type="checkbox" [checked]="jsonMode()" (change)="toggleJsonMode()" />
+          <span>{{ i18n.t('chapterPlanDialog.jsonMode') }}</span>
+        </label>
+      </div>
+
+      <div class="cp-actions">
+        <button class="btn danger" type="button" (click)="removeRecord()">
+          {{ i18n.t('chapterPlanDialog.removeRecord') }}
+        </button>
+        <span class="cp-spacer"></span>
+        <button class="btn" type="button" (click)="cancel()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button class="btn primary" type="button" (click)="submit()">
+          {{ i18n.t('common.save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -25,6 +25,7 @@ import { NameListDialogService } from '../dialogs/name-list-dialog.service';
 import { ToastService } from '../toast/toast.service';
 import { I18nService } from '../i18n/i18n.service';
 import type { NameTextUnit, NameOccurrence } from '../names/name-replace';
+import { syncPlanRecord } from '../llm/chapter-plan-sync';
 import type { ChatNodeComponent } from '../../components/chat-node/chat-node.component';
 
 /** What the chat-page search glue needs from the page. The component hands
@@ -216,6 +217,8 @@ export class ChatSearchService implements ChatSearchActions {
     if (!chatId) return;
     for (const u of updates) {
       await this.chatService.patchNode(chatId, u.key, { content: u.text });
+      // A replaced chapter-description list keeps its record in sync.
+      await syncPlanRecord(this.chatService, chatId, u.key, u.text);
       // An open editor renders the live draft — push the replacement into it
       // so the textarea stays in sync and subsequent matches keep their offsets.
       this.host?.nodeComps().find((c) => c.node().id === u.key)?.setDraftFromSearch(u.text);
@@ -278,6 +281,8 @@ export class ChatSearchService implements ChatSearchActions {
       apply: async (updated) => {
         for (const u of updated) {
           await this.chatService.patchNode(chatId, u.key, { content: u.text });
+          // A replaced chapter-description list keeps its record in sync.
+          await syncPlanRecord(this.chatService, chatId, u.key, u.text);
           // An open editor renders the live draft — push the replacement into
           // it so the textarea stays in sync.
           this.host?.nodeComps().find((c) => c.node().id === u.key)?.setDraftFromSearch(u.text);

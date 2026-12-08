@@ -7,6 +7,7 @@ import {
   STORY_CONCEPT_FORMAT_CONTRACT_OPEN,
   chapterListSection,
   chapterPlanFromText,
+  chapterPlanFromEntries,
   chapterPlanLabel,
   chapterPlanOf,
   chapterPlanRecord,
@@ -17,6 +18,8 @@ import {
   parseChapterPlan,
   parseStrictChapterPlan,
   readChapterPlan,
+  renderChapterPlan,
+  replaceChapterListSection,
   startsWithChapterPlanItem,
   type ChapterPlan,
 } from './chapter-plan';
@@ -208,6 +211,75 @@ describe('chapter-plan — record attachment', () => {
     })!;
     expect(plan.entries).toEqual([{ chapter: 8, label: '8', text: 'Road' }]);
     expect(plan.source).toBe('numbered');
+  });
+
+  it('carries additional fields through the round-trip', () => {
+    const plan = normalizeChapterPlan({
+      genre: 'noir',
+      entries: [
+        { chapter: 1, text: 'The Gate', pov: 'Mara', wordTarget: 2500 },
+        { chapter: 2, text: 'The Road', extra: { beat: 'rising' } },
+      ],
+    })!;
+    expect(plan.extra).toEqual({ genre: 'noir' });
+    expect(plan.entries[0].extra).toEqual({ pov: 'Mara', wordTarget: 2500 });
+    expect(plan.entries[1].extra).toEqual({ beat: 'rising' });
+
+    // …and survives the record attachment.
+    const back = readChapterPlan({ attachments: [chapterPlanRecord(plan)] })!;
+    expect(back.extra).toEqual({ genre: 'noir' });
+    expect(back.entries[0].extra).toEqual({ pov: 'Mara', wordTarget: 2500 });
+  });
+
+  it('omits `extra` entirely when there is nothing to carry', () => {
+    const plan = normalizeChapterPlan({ entries: [{ chapter: 1, text: 'A' }] })!;
+    expect(plan.extra).toBeUndefined();
+    expect(plan.entries[0].extra).toBeUndefined();
+  });
+});
+
+describe('chapter-plan — editing helpers', () => {
+  const entries = [
+    { chapter: 7, label: '7', text: 'The Gate — Mara finds the key.' },
+    { chapter: 8, label: '8', text: 'The Road — They leave before dawn.' },
+  ];
+
+  it('renders the readable list from entries', () => {
+    expect(renderChapterPlan(entries)).toBe(
+      '7. The Gate — Mara finds the key.\n\n8. The Road — They leave before dawn.',
+    );
+  });
+
+  it('replaces only the list behind the CHAPTER LIST marker', () => {
+    const text = `A noir story about Mara.\n\n${CHAPTER_LIST_MARKER}\n\n1. Old — stale.`;
+    const out = replaceChapterListSection(text, renderChapterPlan(entries));
+    expect(out).toContain('A noir story about Mara.');
+    expect(out).toContain('7. The Gate — Mara finds the key.');
+    expect(out).not.toContain('Old — stale.');
+  });
+
+  it('replaces the whole text when there is no marker', () => {
+    expect(replaceChapterListSection('1. Old — stale.', '7. New — fresh.'))
+      .toBe('7. New — fresh.');
+  });
+
+  it('builds a plan from edited entries (entries are authoritative)', () => {
+    const plan = chapterPlanFromEntries(entries, {
+      version: 1, firstChapter: 1, chapterCount: 9, entries: [], source: 'numbered',
+      extra: { genre: 'noir' },
+    });
+    expect(plan.firstChapter).toBe(7);
+    expect(plan.chapterCount).toBe(2);
+    expect(plan.entries.map((e) => e.chapter)).toEqual([7, 8]);
+    expect(plan.extra).toEqual({ genre: 'noir' });
+  });
+
+  it('drops empty entries when building a plan', () => {
+    const plan = chapterPlanFromEntries([
+      { chapter: 1, label: '1', text: 'Keep' },
+      { chapter: 2, label: '2', text: '   ' },
+    ]);
+    expect(plan.entries).toHaveLength(1);
   });
 });
 

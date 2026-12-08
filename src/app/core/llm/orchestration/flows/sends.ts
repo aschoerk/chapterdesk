@@ -488,7 +488,19 @@ export async function startSendElaborateHeld(env: FlowEnv): Promise<HeldRun> {
   if (!content) {
     throw new Error('No elaborate prompt.');
   }
-  const parentId = anchor?.id ?? null;
+
+  // INSERT mode: the chapter is inserted BEFORE `insertBeforeNodeId` (the node
+  // the dialog was opened on). Only the messages PRECEDING that node are sent,
+  // and the node's whole following text is re-hung under the new answer — the
+  // same placement the editor's Insert uses.
+  const insertBeforeId = env.cx.vars.insertBeforeNodeId ?? null;
+  const insertTarget = insertBeforeId
+    ? env.chatService.nodes().find(n => n.id === insertBeforeId) ?? null
+    : null;
+  const insertMode = !!insertTarget;
+  // In insert mode the new direction becomes a SIBLING of the target (under
+  // the target's parent); in append mode it hangs under the anchor.
+  const parentId = insertMode ? (insertTarget!.parentId ?? null) : (anchor?.id ?? null);
 
   // Reuse an empty user leaf draft under the anchor if one exists, else
   // create a fresh question (mirrors the legacy elaborate dialog).
@@ -504,12 +516,23 @@ export async function startSendElaborateHeld(env: FlowEnv): Promise<HeldRun> {
   // final user message is the rendered elaborate prompt. `historyOverrides`
   // carries the FULL text of the previous (still-revealing) chapter so the
   // next chapter's context is never truncated by the reveal clamp.
+  //
+  // In INSERT mode the question is a SIBLING of the target, so the path up to
+  // it already stops BEFORE the target — only the preceding messages are sent.
   const messages = env.factory.buildSendMessagesEx({
     chatId,
     nodeId: question.id,
     contentOverride: content,
     overrides: env.cx.vars.historyOverrides
   });
+
+  // The nodes that must be re-hung under the fresh answer: in insert mode the
+  // target and every sibling that follows it (the whole following text).
+  const adoptNodeIds = insertMode
+    ? env.chatService.getChildren(parentId)
+        .filter(n => n.id !== question.id)
+        .map(n => n.id)
+    : undefined;
 
   const deps: HeldAnswerStreamDeps = {
     prefs: env.chatService.streamRevealPrefs(),
@@ -563,6 +586,12 @@ export async function startSendElaborateHeld(env: FlowEnv): Promise<HeldRun> {
       env.chatService.setActiveChild(question.id, versioned.id);
       if (opts.adoptNodeIds?.length) {
         await env.chatService.reparentNodes(chatId, opts.adoptNodeIds, versioned.id);
+        // INSERT mode: continue the visible path into the re-hung following
+        // text (the target first), so the story reads on after the insert.
+        const firstAdopt = insertTarget && opts.adoptNodeIds.includes(insertTarget.id)
+          ? insertTarget.id
+          : opts.adoptNodeIds[0];
+        if (firstAdopt) env.chatService.setActiveChild(versioned.id, firstAdopt);
       }
       return { id: versioned.id, content: chapterContent };
     },
@@ -579,7 +608,9 @@ export async function startSendElaborateHeld(env: FlowEnv): Promise<HeldRun> {
     // A hard Stop aborts the OPERATION signal — forward it so a chapter whose
     // preparation (question/lore creation) was still running when Stop was
     // pressed never issues its LLM call.
-    signal: env.signal
+    signal: env.signal,
+    // INSERT mode: re-hang the target + its following text under the answer.
+    adoptNodeIds
   });
   return {
     questionNodeId: question.id,

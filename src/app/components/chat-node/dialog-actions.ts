@@ -17,6 +17,7 @@ import {
   nodeToMessageContent,
   PREPEND_MAX_TOKENS,
 } from '../../core/llm/llm-message';
+import { syncPlanRecord } from '../../core/llm/chapter-plan-sync';
 import { NodeActionState } from './node-action-state';
 import type { EditorController } from './editor-controller';
 
@@ -386,6 +387,10 @@ export class DialogActionsController {
         node.role === 'assistant' || node.role === 'system' || node.role === 'structural'
           ? await this.chatService.editAssistant(chatId, node.id, result, node.attachments)
           : await this.chatService.editUser(chatId, node.id, result, node.attachments);
+      // A chapter-description list keeps its record in sync with the new text.
+      if (node.role !== 'user') {
+        await syncPlanRecord(this.chatService, chatId, saved.id, result);
+      }
       host.onActivated(saved.id);
       this.toast.success(this.i18n.t('node.versioned'));
     } catch (err: any) {

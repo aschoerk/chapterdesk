@@ -90,6 +90,8 @@ export interface CtxMenuContext {
     switchCharactersChapter: () => void;
     /** Open the elaborate dialog anchored at this assistant chapter. */
     elaborate: () => void;
+    /** Open the elaborate dialog in INSERT mode (chapter inserted BEFORE this one). */
+    insertChapter: () => void;
     /** Open the post-processing dialog for this assistant chapter. */
     postprocess: () => void;
   };
@@ -151,6 +153,7 @@ export function buildCtxMenuItems(ctx: CtxMenuContext): CtxMenuItem[] {
       { label: ctx.t('node.ctxContinue'), action: () => ctx.actions.continueChapter(), disabled: ctx.busy || !n.content?.trim() },
       { label: ctx.t('node.ctxSwitchCharacters'), action: () => ctx.actions.switchCharactersChapter(), disabled: ctx.busy || !n.content?.trim() },
       { label: ctx.t('node.ctxElaborate'), action: () => ctx.actions.elaborate(), disabled: ctx.busy || !n.content?.trim() },
+      { label: ctx.t('node.ctxInsertChapter'), action: () => ctx.actions.insertChapter(), disabled: ctx.busy || !n.content?.trim() },
       { label: ctx.t('node.ctxPostprocess'), action: () => ctx.actions.postprocess(), disabled: ctx.busy || !n.content?.trim() }
     );
   } else if (n.role === 'user') {

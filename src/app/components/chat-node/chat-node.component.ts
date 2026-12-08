@@ -1572,6 +1572,7 @@ export class ChatNodeComponent implements OnDestroy {
         continueChapter: () => void this.continueFromChapter(),
         switchCharactersChapter: () => void this.switchCharactersFromChapter(),
         elaborate: () => void this.elaborateThisChapter(),
+        insertChapter: () => void this.insertChapterBefore(),
         postprocess: () => void this.postprocessThisChapter(),
       },
     });
@@ -2470,6 +2471,17 @@ export class ChatNodeComponent implements OnDestroy {
     const n = this.node();
     if (n.role !== 'assistant' || !n.content?.trim()) return;
     this.chatElaborate.openElaborateDialog(n);
+  }
+
+  /**
+   * Chapter-scoped: open the elaborate dialog in INSERT mode — the elaborated
+   * chapter is inserted BEFORE this chapter (only the preceding messages are
+   * sent, and this chapter's following text is re-hung under the new answer).
+   */
+  async insertChapterBefore(): Promise<void> {
+    const n = this.node();
+    if (n.role !== 'assistant' || !n.content?.trim()) return;
+    this.chatElaborate.openElaborateDialog(n, n);
   }
 
   /** Chapter-scoped: open the post-processing dialog for THIS chapter. */

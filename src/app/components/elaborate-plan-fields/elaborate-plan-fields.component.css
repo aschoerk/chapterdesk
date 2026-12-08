@@ -1,0 +1,112 @@
+/* Chapter descriptions → temporary lore block (extracted from the elaborate
+   dialog). The surrounding `.elaborate-*` rules live in chat.component.css;
+   these are the block's own rules, kept here so the extraction is complete.
+   The shared field rules are duplicated because Angular's view encapsulation
+   does not let the page's stylesheet reach this component. */
+
+.elaborate-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text);
+}
+
+.elaborate-stick {
+  cursor: pointer;
+  user-select: none;
+}
+
+.elaborate-stick input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  accent-color: var(--accent, #4f8cff);
+}
+
+.elaborate-field.elaborate-stick span {
+  flex: 1 1 auto;
+  width: auto;
+  white-space: normal;
+}
+
+.elaborate-field span {
+  flex: 0 0 auto;
+  width: 8.5rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+
+.elaborate-field input,
+.elaborate-field select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-input-border, #ccc);
+  border-radius: var(--radius-md, 8px);
+  font: inherit;
+}
+
+.elaborate-plan {
+  margin: 0.2rem 0 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border, #e5e5e5);
+  border-radius: 8px;
+  background: var(--panel-soft, #fafafa);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.elaborate-plan > .elaborate-stick {
+  margin-bottom: 0.25rem;
+}
+
+/* The plan options stack vertically: the source list gets a full-width row of
+   its own, so its (potentially long) option text can never widen the row past
+   the dialog edge and squeeze/overlap the neighbouring number field. */
+.elaborate-plan-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  min-width: 0;
+}
+
+.elaborate-plan-fields .elaborate-field {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+/* Keep the “plan chapters” number field readable but not full-width. */
+.elaborate-plan-fields .elaborate-field.compact input {
+  flex: 0 1 8rem;
+  min-width: 5rem;
+}
+
+.elaborate-plan-missing,
+.elaborate-plan-meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-muted, #666);
+}
+
+.elaborate-plan-meta strong {
+  color: var(--text, #111);
+}
+
+.elaborate-plan-warn {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--color-danger, #c0392b);
+}
+
+.elaborate-plan-edit {
+  margin-top: 0.35rem;
+}

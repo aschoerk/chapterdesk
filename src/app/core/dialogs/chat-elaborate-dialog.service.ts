@@ -45,6 +45,13 @@ export interface ElaborateState {
   planFollowing?: number;
   /** Node id of the chosen plan (null = the newest one). */
   planNodeId?: string | null;
+  /**
+   * INSERT mode: the chapter is inserted BEFORE this node (the node the dialog
+   * was opened on). Only the messages PRECEDING it are sent to the model, and
+   * the node (with its whole following text) is re-hung under the new answer —
+   * exactly like the editor's Insert. `null`/absent = normal append mode.
+   */
+  insertBeforeNodeId?: string | null;
 }
 
 /**
@@ -98,6 +105,33 @@ export class ChatElaborateDialogService {
   readonly planNodeId = signal<string | null>(null);
 
   /**
+   * INSERT mode: when set, the elaborated chapter is inserted BEFORE this node
+   * (the node the dialog was opened on) instead of appended at the end. Only
+   * the messages preceding it are sent, and the node's whole following text is
+   * re-hung under the new answer — the same placement the editor's Insert uses.
+   * `null` = normal append mode.
+   */
+  readonly insertBeforeNodeId = signal<string | null>(null);
+
+  /** The node the insert anchors at (null in append mode). */
+  readonly insertBeforeNode = computed<ChatNode | null>(() => {
+    const id = this.insertBeforeNodeId();
+    if (!id) return null;
+    return this.chatService.currentNodes().find(n => n.id === id) ?? null;
+  });
+
+  /** True while the dialog inserts a chapter before an existing node. */
+  readonly insertMode = computed<boolean>(() => this.insertBeforeNodeId() !== null);
+
+  /** Short label of the insert target (its first line, capped). */
+  readonly insertLabel = computed<string>(() => {
+    const node = this.insertBeforeNode();
+    if (!node) return '';
+    const text = (node.content ?? '').trim().split('\n')[0].trim();
+    return text.length > 60 ? text.slice(0, 60) + '…' : text;
+  });
+
+  /**
    * Nodes of the current chat that can serve as a chapter plan.
    *
    * ONLY the CURRENTLY VISIBLE THREAD is considered: candidates come from the
@@ -144,6 +178,14 @@ export class ChatElaborateDialogService {
     return (match ?? candidates[0]).plan;
   });
 
+  /** The NODE that carries the plan in effect (for the plan editor). */
+  readonly activePlanNode = computed<ChatNode | null>(() => {
+    const candidates = this.planCandidates();
+    if (candidates.length === 0) return null;
+    const chosen = this.planNodeId();
+    const match = chosen ? candidates.find(c => c.node.id === chosen) : null;
+    return (match ?? candidates[0]).node;
+  });
   /** "7–16, 10" of the plan in effect ('' when there is none). */
   readonly activePlanLabel = computed<string>(() => chapterPlanLabel(this.activePlan()));
 

@@ -46,6 +46,13 @@ export interface ChapterPlanEntry {
    * dash/colon is the most fragile rule there is.
    */
   text: string;
+  /**
+   * Any ADDITIONAL keys the user put into the record (e.g. `pov`,
+   * `wordTarget`). They are carried through every read/write round-trip but
+   * never interpreted by the app — the plan editor's raw-JSON mode is the
+   * place to maintain them.
+   */
+  extra?: Record<string, unknown>;
 }
 
 /** How the entries were obtained. */
@@ -65,6 +72,11 @@ export interface ChapterPlan {
    * for another first number — the numbers were shifted by an offset.
    */
   renumbered?: boolean;
+  /**
+   * Additional plan-level keys (e.g. `genre`, `targetWords`) — carried through
+   * round-trips like {@link ChapterPlanEntry.extra}, never interpreted.
+   */
+  extra?: Record<string, unknown>;
 }
 
 /** Anchors the caller knows about a plan (from the dialog parameters). */
@@ -483,6 +495,35 @@ function decodeDataUrl(dataUrl: string): string | null {
   }
 }
 
+/** Keys of a plan entry that the app interprets itself. */
+const ENTRY_KNOWN_KEYS = new Set(['chapter', 'label', 'text', 'extra']);
+/** Keys of a plan that the app interprets itself. */
+const PLAN_KNOWN_KEYS = new Set([
+  'version', 'firstChapter', 'chapterCount', 'entries', 'source', 'renumbered', 'extra',
+]);
+
+/**
+ * Collect the keys of `value` the app does NOT interpret into an `extra`
+ * object (merging an explicit `extra` object when present). Returns undefined
+ * when there is nothing to carry, so records stay byte-identical when no
+ * extras were used.
+ */
+function collectExtra(
+  value: Record<string, unknown>,
+  known: Set<string>,
+): Record<string, unknown> | undefined {
+  const extra: Record<string, unknown> = {};
+  const explicit = value['extra'];
+  if (explicit && typeof explicit === 'object' && !Array.isArray(explicit)) {
+    Object.assign(extra, explicit as Record<string, unknown>);
+  }
+  for (const [key, v] of Object.entries(value)) {
+    if (known.has(key)) continue;
+    extra[key] = v;
+  }
+  return Object.keys(extra).length > 0 ? extra : undefined;
+}
+
 /** Normalize an untrusted parsed record into a `ChapterPlan` (or null). */
 export function normalizeChapterPlan(value: unknown): ChapterPlan | null {
   if (!value || typeof value !== 'object') return null;
@@ -494,14 +535,17 @@ export function normalizeChapterPlan(value: unknown): ChapterPlan | null {
     const chapter = Number((e as ChapterPlanEntry).chapter);
     const text = String((e as ChapterPlanEntry).text ?? '').trim();
     if (!Number.isFinite(chapter) || !text) continue;
+    const extra = collectExtra(e as unknown as Record<string, unknown>, ENTRY_KNOWN_KEYS);
     entries.push({
       chapter: Math.round(chapter),
       label: String((e as ChapterPlanEntry).label ?? chapter),
       text,
+      ...(extra ? { extra } : {}),
     });
   }
   if (entries.length === 0) return null;
   const source = raw.source === 'blocks' || raw.source === 'single' ? raw.source : 'numbered';
+  const extra = collectExtra(raw as unknown as Record<string, unknown>, PLAN_KNOWN_KEYS);
   return {
     version: 1,
     firstChapter: Number.isFinite(Number(raw.firstChapter)) ? Number(raw.firstChapter) : null,
@@ -509,6 +553,7 @@ export function normalizeChapterPlan(value: unknown): ChapterPlan | null {
     entries,
     source,
     ...(raw.renumbered === true ? { renumbered: true } : {}),
+    ...(extra ? { extra } : {}),
   };
 }
 
@@ -572,4 +617,62 @@ export function chapterPlanLabel(plan: ChapterPlan | null): string {
   const first = plan.entries[0].chapter;
   const last = plan.entries[plan.entries.length - 1].chapter;
   return `${first}–${last}, ${plan.entries.length}`;
+}
+
+// ---------------------------------------------------------------------------
+// Editing — render the visible list from entries, and replace it in place
+// ---------------------------------------------------------------------------
+
+/**
+ * Render entries as the readable chapter list (the format contract's shape:
+ * one paragraph per chapter, `N. heading — description`, blank line between).
+ * Used when the plan editor writes the edited plan back into the visible text.
+ */
+export function renderChapterPlan(entries: ChapterPlanEntry[]): string {
+  return entries
+    .map((e) => `${e.chapter}. ${e.text.trim()}`)
+    .join('\n\n');
+}
+
+/**
+ * Replace the chapter-list part of a node's text with `section`, keeping any
+ * story-concept prose ABOVE the last `CHAPTER LIST` marker intact. Without a
+ * marker the whole text is the list, so it is replaced entirely.
+ */
+export function replaceChapterListSection(text: string, section: string): string {
+  const source = (text ?? '').replace(/\r\n?/g, '\n');
+  const re = new RegExp(CHAPTER_LIST_MARKER_LINE.source, 'gim');
+  let from = -1;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(source))) from = match.index + match[0].length;
+  if (from < 0) return section;
+  const head = source.slice(0, from).replace(/\s+$/, '');
+  return `${head}\n\n${section}`;
+}
+
+/**
+ * Build a plan from edited entries (the plan editor's result): the entries are
+ * authoritative, the anchors are derived from them. Plan-level extras of the
+ * previous plan are carried over.
+ */
+export function chapterPlanFromEntries(
+  entries: ChapterPlanEntry[],
+  previous?: ChapterPlan | null,
+): ChapterPlan {
+  const clean = entries
+    .filter((e) => Number.isFinite(e.chapter) && e.text.trim().length > 0)
+    .map((e) => ({
+      chapter: Math.round(e.chapter),
+      label: e.label || String(e.chapter),
+      text: e.text.trim(),
+      ...(e.extra ? { extra: e.extra } : {}),
+    }));
+  return {
+    version: 1,
+    firstChapter: clean.length ? clean[0].chapter : null,
+    chapterCount: clean.length,
+    entries: clean,
+    source: 'numbered',
+    ...(previous?.extra ? { extra: previous.extra } : {}),
+  };
 }

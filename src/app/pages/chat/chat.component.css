@@ -650,62 +650,8 @@ body.sidebar-resizing * {
   white-space: normal;
 }
 
-/* Chapter descriptions → temporary lore block. */
-.elaborate-plan {
-  margin: 0.2rem 0 0.6rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--border, #e5e5e5);
-  border-radius: 8px;
-  background: var(--panel-soft, #fafafa);
-  box-sizing: border-box;
-  max-width: 100%;
-}
-
-.elaborate-plan > .elaborate-stick {
-  margin-bottom: 0.25rem;
-}
-
-/* The plan options stack vertically: the source list gets a full-width row of
-   its own, so its (potentially long) option text can never widen the row past
-   the dialog edge and squeeze/overlap the neighbouring number field. */
-.elaborate-plan-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  min-width: 0;
-}
-
-.elaborate-plan-fields .elaborate-field {
-  margin-bottom: 0;
-  min-width: 0;
-}
-
-/* Keep the “plan chapters” number field readable but not full-width. */
-.elaborate-plan-fields .elaborate-field.compact input {
-  flex: 0 1 8rem;
-  min-width: 5rem;
-}
-
-.elaborate-plan-missing,
-.elaborate-plan-meta {
-  margin: 0.35rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  color: var(--text-muted, #666);
-}
-
-.elaborate-plan-meta strong {
-  color: var(--text, #111);
-}
-
-.elaborate-plan-warn {
-  display: block;
-  margin-top: 0.2rem;
-  /* themed token: `--danger` was never defined, so the light fallback stayed
-     dark red on the dark panel; `--color-danger` follows the theme. */
-  color: var(--color-danger, #c0392b);
-}
+/* Chapter descriptions → temporary lore block lives in the extracted
+   `elaborate-plan-fields` component (its own stylesheet). */
 
 .elaborate-row .elaborate-field {
   margin-bottom: 0;
