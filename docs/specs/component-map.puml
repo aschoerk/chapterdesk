@@ -50,7 +50,7 @@ package "Pages — routed views" as PAGES {
 }
 
 package "UI components — chat tree & editor" as UI_CHAT {
-  component "ChatNodeComponent\nthe bubble (edit · read · reveal · ctx menu)\n(chat-node.component.spec)" as CMP_NODE
+  component "ChatNodeComponent\nthe bubble (edit · read · reveal · ctx menu)\n(chat-node.*.spec)" as CMP_NODE
   component "chat-node pure parts\ncontext-menu · attachments · editor-scroll\n(3 specs)" as CMP_NODE_PARTS
   component "chat-node action layer\nNodeActionState · EditorController · SendController\nDialogActionsController · IllustrationController\n(3 specs · rest via CMP_NODE)" as CMP_NODE_ACTIONS
   component "TextVersionPanel\n+ NodeVersionDiff\n(2 specs)" as CMP_VERSIONS

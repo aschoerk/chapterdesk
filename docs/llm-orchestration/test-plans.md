@@ -30,7 +30,7 @@ The plans are grounded in the real implementation, not just the diagrams:
 - **Core orchestration** (use cases 1–4b–5, image paths incl. 14): `src/app/core/llm/orchestration/orchestration.spec.ts`
 - **Append** (use cases 6–7): `src/app/core/llm/orchestration/append.spec.ts`
 - **Structural flows** (use cases 8–13 + 21 + lore/sync) **and the structure/language/rewrite flows** (use cases 15–20): `src/app/core/llm/orchestration/flows.spec.ts`
-- **Component/UI**: `src/app/components/chat-node/chat-node.component.spec.ts`,
+- **Component/UI**: `src/app/components/chat-node/chat-node.*.spec.ts`,
   `src/app/pages/chat/chat.component.spec.ts`, `src/app/components/illustrate-dialog/*`,
   `src/app/components/prepend-dialog/*`, `src/app/components/create-image-dialog/*`
 
@@ -696,4 +696,4 @@ Parameter clamps: `max(1, floor(Number(...) || 1))` for count/sentences/firstCha
    `UC9-T1` (send-insert active-path timing — real user symptom),
    `UC11-T1` (attachment renumber), `UC12-T5` (prepend rollback), `UC13-T3/T6` (chain + Stop).
 4. **Component-level tests** (alerts, editor timing, progressive interim writes) in
-   `chat-node.component.spec.ts` / `chat.component.spec.ts`.
+   `chat-node.*.spec.ts` / `chat.component.spec.ts`.

@@ -5,7 +5,7 @@ skinparam responseMessageBelowArrow true
 skinparam maxMessageSize 210
 skinparam wrapWidth 190
 skinparam shadowing false
-title Illustrating a chapter\n(spec: chat-node.component.spec.ts · node-action-state.spec.ts · orchestration.spec.ts)
+title Illustrating a chapter\n(spec: chat-node.illustrate.spec.ts · node-action-state.spec.ts · orchestration.spec.ts)
 ' Aliases match docs/specs/component-map.puml.
 
 actor User

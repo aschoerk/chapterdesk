@@ -91,11 +91,12 @@ Guarantees worth knowing before touching the page:
 
 ### 1.2 `CMP_NODE` — the bubble, and its pure helpers
 
-`chat-node.component.spec.ts` is the largest file. It asserts the node's own
-behaviour: edit/read mode, the context menu built per role and state, attachment
-intake (`filesToAttachments` rejects oversize payloads), the reveal of streamed
-text, follow-scrolling, the click-to-edit caret mapping, and the illustrate
-family end to end (dialog options → orchestration run → attachments versioned
+The `chat-node.*.spec.ts` files (split by concern: chrome, editing, rewrite,
+composer, branch/insert, attachments, illustrate, prepend, context menu) assert
+the node's own behaviour: edit/read mode, the context menu built per role and
+state, attachment intake (`filesToAttachments` rejects oversize payloads), the
+reveal of streamed text, follow-scrolling, the click-to-edit caret mapping, and
+the illustrate family end to end (dialog options → orchestration run → attachments versioned
 onto the chapter).
 
 The extracted parts have their own specs, which is where the exact contracts
@@ -115,7 +116,7 @@ live:
   and `IllustrationController` (prompt-record recognition, `placeRerenderResult`
   renumbering).
   `SendController` has no own spec: it streams through the orchestration, so its
-  behaviour is asserted end to end by `chat-node.component.spec` (send / branch /
+  behaviour is asserted end to end by the `chat-node.*.spec` files (send / branch /
   insert / batch / stop paths) — see the note below.
 * The **action sequences** are asserted through the component spec, because it is
   the card that owns the DOM they need. Two sequence diagrams show the traces:
@@ -438,7 +439,7 @@ profile list in `EnvironmentService`.
 | `SVC_CHAT` (facade) | pure delegation | `chat.component.spec`, `flows.spec` |
 | `SVC_TREE` | exercised through the services that own the operations | `chat-editing.spec`, `flows.spec` |
 | `SVC_LORE`, `SVC_OP` | policies that only make sense inside a send | `flows.spec` |
-| `CMP_NODE_ACTIONS` (the controllers) | they act through the card's `viewChild` refs and `activate` output | `chat-node.component.spec` (`NodeActionState` has its own spec) |
+| `CMP_NODE_ACTIONS` (the controllers) | they act through the card's `viewChild` refs and `activate` output | `chat-node.*.spec` (`NodeActionState` has its own spec) |
 | `COMPOSITE`, `SET_ENV` | routing table | the two implementation specs |
 | `MODELS` | types only | — |
 | `ORCH_TRANSPORT`, `ORCH_POST`, `ORCH_CONTEXT`, `ORCH_PURE`, `ORCH_USECASES` | sub-parts of `ORCH_CORE`/`ORCH_RUNNER` | `orchestration.spec`, `flows.spec` |

@@ -59,7 +59,7 @@ They only exist in the diagrams — nothing in the code is renamed.
 | `PAGE_CONFIG` | config shell + appearance/providers/tasks/prompts | 5 specs |
 | `PAGE_LOGS` | LLM log page | `llm-logs.component.spec.ts` |
 | `PAGE_PERSONAS` / `PAGE_PROJECTS` / `PAGE_TOPICS` / `PAGE_IMPORT` | entity pages | one spec each |
-| `CMP_NODE` | `ChatNodeComponent` — the bubble (edit, read, reveal, context menu) | `chat-node.component.spec.ts` |
+| `CMP_NODE` | `ChatNodeComponent` — the bubble (edit, read, reveal, context menu) | 9 specs (`chat-node.chrome` / `.editing` / `.rewrite` / `.composer` / `.branch-insert` / `.attachments` / `.illustrate` / `.prepend` / `.context-menu`) |
 | `CMP_NODE_PARTS` | pure helpers of the bubble (`context-menu`, `attachments`, `editor-scroll`) | 3 specs |
 | `CMP_NODE_ACTIONS` | action layer of the bubble: `NodeActionState` (one action at a time), `EditorController` (draft + edit lifecycle), `SendController` (composer send / branch / insert / batches + streaming), `DialogActionsController` (prepend / compare / chapter descriptions) and `IllustrationController` (illustrate / re-render / prompt records) | 3 specs (send + illustration via `CMP_NODE`) |
 | `CMP_VERSIONS` | version panel + version diff dialog | 2 specs |
@@ -108,7 +108,7 @@ caller; `assertions.md` says which one and why.
 | [`flows/seq-lore-once.puml`](flows/seq-lore-once.puml) | chat lore: one node per direction, sent once, then excluded; re-arm on regenerate/rewrite | `flows.spec.ts` |
 | [`flows/seq-structure-headings.puml`](flows/seq-structure-headings.puml) | heading generation for every unheaded chapter on the active path | `flows.spec.ts`, `chat.component.spec.ts` |
 | [`flows/seq-version-edit.puml`](flows/seq-version-edit.puml) | editing a chapter: edit session, versioned write, dirty confirm, diff panel | `node-edit-session.spec.ts`, `chat-editing.spec.ts`, `idb-chat-api.service.spec.ts` |
-| [`flows/seq-illustrate.puml`](flows/seq-illustrate.puml) | the Illustrate action layer: guards (`NodeActionState`), dialog → use case → placement plan → versioned chapter, and the adapt-and-re-render path | `chat-node.component.spec.ts`, `node-action-state.spec.ts`, `orchestration.spec.ts` |
+| [`flows/seq-illustrate.puml`](flows/seq-illustrate.puml) | the Illustrate action layer: guards (`NodeActionState`), dialog → use case → placement plan → versioned chapter, and the adapt-and-re-render path | `chat-node.illustrate.spec.ts`, `node-action-state.spec.ts`, `orchestration.spec.ts` |
 | [`flows/seq-storage-routing.puml`](flows/seq-storage-routing.puml) | where a write lands: storage profile → IndexedDB or server | `idb-chat-api.service.spec.ts`, `chat-api.service.spec.ts`, server specs |
 | [`../stream-reveal.puml`](../stream-reveal.puml) | (pre-existing) how a streamed answer appears character by character | `stream-reveal.spec.ts`, `reveal-queue.spec.ts` |
 
