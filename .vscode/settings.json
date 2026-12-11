@@ -25,5 +25,7 @@
     },
     "terminal.integrated.automationProfile.linux": {
         "path": "/bin/bash"
-    }
+    },
+    "vitest.rootConfig": "vitest-base.config.mts",
+    "debug.showInStatusBar": "always"
 }

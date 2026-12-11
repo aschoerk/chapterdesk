@@ -73,6 +73,7 @@
     "uuid": "^14.0.2"
   },
   "devDependencies": {
+    "@analogjs/vitest-angular": "^3.1.0",
     "@angular/build": "^22.1.5",
     "@angular/cli": "^22.1.5",
     "@angular/common": "^22.1.0",
