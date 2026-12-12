@@ -54,7 +54,7 @@ They only exist in the diagrams — nothing in the code is renamed.
 |---|---|---|
 | `APP` | `app.ts` + `app.html` shell | `app.spec.ts` |
 | `ROUTES` | `app.routes.ts` | — (asserted through the page specs) |
-| `PAGE_CHAT` | chat page (`pages/chat`) — the elaborate/batch dialog and the navbar context menus live here | `chat.component.spec.ts` |
+| `PAGE_CHAT` | chat page (`pages/chat`) — the elaborate/batch dialog and the navbar context menus live here | 3 specs (`chat.component` / `chat.elaborate` / `chat.navbar`) |
 | `PAGE_READER` | reader page | `chat-reader.component.spec.ts` |
 | `PAGE_CONFIG` | config shell + appearance/providers/tasks/prompts | 5 specs |
 | `PAGE_LOGS` | LLM log page | `llm-logs.component.spec.ts` |
@@ -104,7 +104,7 @@ caller; `assertions.md` says which one and why.
 | Diagram | Illustrates | Main specs |
 |---|---|---|
 | [`flows/seq-send-branch.puml`](flows/seq-send-branch.puml) | one sending flow end to end: question node → lore → messages → stream → versioned answer | `flows.spec.ts` |
-| [`flows/seq-elaborate-held.puml`](flows/seq-elaborate-held.puml) | the elaborate chain with a prefetched ("held") chapter, finalize, drain and discard | `flows.spec.ts`, `chat.component.spec.ts` |
+| [`flows/seq-elaborate-held.puml`](flows/seq-elaborate-held.puml) | the elaborate chain with a prefetched ("held") chapter, finalize, drain and discard | `flows.spec.ts`, `chat.elaborate.spec.ts` |
 | [`flows/seq-lore-once.puml`](flows/seq-lore-once.puml) | chat lore: one node per direction, sent once, then excluded; re-arm on regenerate/rewrite | `flows.spec.ts` |
 | [`flows/seq-structure-headings.puml`](flows/seq-structure-headings.puml) | heading generation for every unheaded chapter on the active path | `flows.spec.ts`, `chat.component.spec.ts` |
 | [`flows/seq-version-edit.puml`](flows/seq-version-edit.puml) | editing a chapter: edit session, versioned write, dirty confirm, diff panel | `node-edit-session.spec.ts`, `chat-editing.spec.ts`, `idb-chat-api.service.spec.ts` |

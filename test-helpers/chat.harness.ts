@@ -1,30 +1,14 @@
 import { seedApi } from './factories';
 import { ChatService } from '../src/app/core/chat/chat.service';
 import { InMemoryChatApi } from './in-memory-chat-api'
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { ChatComponent } from '../src/app/pages/chat/chat.component';
 import { CHAT_API } from '../src/app/api/chat-api.token';
-import {
-  ChatNode
-} from '../src/app/models/chat';
-import { MarkNoteDialogService } from '../src/app/core/dialogs/mark-note-dialog.service';
-import { NameReplaceDialogService } from '../src/app/core/dialogs/name-replace-dialog.service';
-import { chapterPlanRecord, parseStrictChapterPlan } from '../src/app/core/llm/chapter-plan';
-import { isChatLoreNode } from '../src/app/core/chat/chat-lore.service';
 import { SettingsService } from '../src/app/core/settings/settings.service';
-import { GenerationSettingsService } from '../src/app/core/settings/generation-settings.service';
 import { LlmOrchestratorService } from '../src/app/core/llm/orchestration';
-import { ChatElaborateService } from '../src/app/core/dialogs/chat-elaborate.service';
-import { PostprocessService } from '../src/app/core/dialogs/postprocess.service';
 import { I18nService } from '../src/app/core/i18n/i18n.service';
-import { NodeClipboardService } from '../src/app/core/clipboard/node-clipboard.service';
-import { NodeEditSession } from '../src/app/core/chat/node-edit-session';
-import { ConfirmService } from '../src/app/core/dialogs/confirm.service';
-import { PromptDefaultsService } from '../src/app/core/prompts/prompt-defaults.service';
-import { ZoomService } from '../src/app/core/settings/zoom.service';
-import { MAX_COMPLETION_DIRECTIONS } from '../src/app/core/util/helpers';
 
 
 
@@ -34,12 +18,6 @@ export interface ChatTestContext {
     api: InMemoryChatApi;    
     component: ChatComponent;
     fixture: ComponentFixture<ChatComponent>;
-    llm: {
-        askLlm: ReturnType<typeof vi.fn>;
-        resolveForCurrentChat: ReturnType<typeof vi.fn>;
-        toLlmExtras: ReturnType<typeof vi.fn>;
-        streamAnswer: ReturnType<typeof vi.fn>;
-    };
     orch: {
         completion: ReturnType<typeof vi.fn>;
         completeImage: ReturnType<typeof vi.fn>;

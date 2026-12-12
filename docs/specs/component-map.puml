@@ -39,7 +39,7 @@ package "Bootstrap & routing" as BOOT {
 }
 
 package "Pages — routed views" as PAGES {
-  component "ChatPage\npages/chat\n(chat.component.spec)" as PAGE_CHAT
+  component "ChatPage\npages/chat\n(chat.component/elaborate/navbar.spec)" as PAGE_CHAT
   component "ReaderPage\npages/chat-reader\n(chat-reader.component.spec)" as PAGE_READER
   component "Config pages\nshell · appearance · providers · tasks · prompts\n(5 specs)" as PAGE_CONFIG
   component "LlmLogsPage\npages/logs\n(llm-logs.component.spec)" as PAGE_LOGS
@@ -78,7 +78,7 @@ package "Domain — chat" as DOM_CHAT {
   component "ChatNavSelectionService\n(chat-nav-selection.service.spec)" as SVC_NAVSEL
   component "ChatNavMenuService\nnavbar context menus (state + rows)\n(chat-nav-menu.service.spec)" as SVC_NAVMENU
   component "ChatViewPrefsService + LayoutPrefs\n(chat-view-prefs.spec)" as SVC_VIEWPREFS
-  component "ChatElaborateDialogService\n(via chat.component.spec)" as SVC_ELABDLG
+  component "ChatElaborateDialogService\n(via chat.elaborate.spec)" as SVC_ELABDLG
   component "ChatParametersService\n(via chat-parameters-editor.spec)" as SVC_PARAMS
 }
 

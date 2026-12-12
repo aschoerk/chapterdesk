@@ -25,10 +25,22 @@ Two conventions used throughout:
 
 ### 1.1 `PAGE_CHAT` — the chat page
 
-`chat.component.spec.ts` (94 cases, one big `Chat` group plus
-`Chat · elaborate with real streaming`). It is the specification of the
-*interaction*, not of the tree: it renders the real `ChatService` on top of the
-in-memory API and drives the page through its public handlers.
+Three specs, split by concern (89 cases total):
+
+* `chat.component.spec.ts` — page interaction: search/replace, streaming
+  controls, title/introduction/headings, marks + paced reading, zoom, name
+  replace, paste-at-top, plus the `Chat · elaborate with real streaming`
+  integration group.
+* `chat.elaborate.spec.ts` — the elaborate/batch dialog: chapter chaining,
+  completion directions, lore/plan options, post-processing, previews and the
+  per-chat continuation state.
+* `chat.navbar.spec.ts` — navbar multi-selection (copy/cut/delete/extract,
+  paste insert/append) and the navbar-node context menu, plus the per-chat
+  nav-bar height.
+
+They are the specification of the *interaction*, not of the tree: they render
+the real `ChatService` on top of the in-memory API and drive the page through
+its public handlers.
 
 Guarantees worth knowing before touching the page:
 

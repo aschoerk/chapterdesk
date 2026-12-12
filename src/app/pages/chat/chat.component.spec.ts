@@ -9,20 +9,11 @@ import {
 import { ChatService } from '../../core/chat/chat.service';
 import { MarkNoteDialogService } from '../../core/dialogs/mark-note-dialog.service';
 import { NameReplaceDialogService } from '../../core/dialogs/name-replace-dialog.service';
-import { chapterPlanRecord, parseStrictChapterPlan } from '../../core/llm/chapter-plan';
-import { isChatLoreNode } from '../../core/chat/chat-lore.service';
 import { SettingsService } from '../../core/settings/settings.service';
-import { GenerationSettingsService } from '../../core/settings/generation-settings.service';
-import { LlmOrchestratorService } from '../../core/llm/orchestration';
-import { ChatElaborateService } from '../../core/dialogs/chat-elaborate.service';
-import { PostprocessService } from '../../core/dialogs/postprocess.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { NodeClipboardService } from '../../core/clipboard/node-clipboard.service';
 import { NodeEditSession } from '../../core/chat/node-edit-session';
-import { ConfirmService } from '../../core/dialogs/confirm.service';
-import { PromptDefaultsService } from '../../core/prompts/prompt-defaults.service';
 import { ZoomService } from '../../core/settings/zoom.service';
-import { MAX_COMPLETION_DIRECTIONS } from '../../core/util/helpers';
 import { seedApi } from '../../../../test-helpers/factories';
 
 import { InMemoryChatApi } from '../../../../test-helpers/in-memory-chat-api'
@@ -35,12 +26,6 @@ describe('Chat', () => {
   let fixture: ComponentFixture<ChatComponent>;
   let api: InMemoryChatApi;
   let chatService: ChatService;
-  let llm: {
-    askLlm: ReturnType<typeof vi.fn>;
-    resolveForCurrentChat: ReturnType<typeof vi.fn>;
-    toLlmExtras: ReturnType<typeof vi.fn>;
-    streamAnswer: ReturnType<typeof vi.fn>;
-  };
   let orch: {
     completion: ReturnType<typeof vi.fn>;
     completeImage: ReturnType<typeof vi.fn>;
@@ -57,7 +42,6 @@ describe('Chat', () => {
     component = ctx.component;
     fixture = ctx.fixture;
     chatService = ctx.chatService;
-    llm = ctx.llm;
     orch = ctx.orch;
     openStory = ctx.openStory;
     openChapteredStory = ctx.openChapteredStory;

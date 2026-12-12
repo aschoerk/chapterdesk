@@ -22,18 +22,11 @@ describe('Chat', () => {
   let fixture: ComponentFixture<ChatComponent>;
   let api: InMemoryChatApi;
   let chatService: ChatService;
-  let llm: {
-    askLlm: ReturnType<typeof vi.fn>;
-    resolveForCurrentChat: ReturnType<typeof vi.fn>;
-    toLlmExtras: ReturnType<typeof vi.fn>;
-    streamAnswer: ReturnType<typeof vi.fn>;
-  };
   let orch: {
     completion: ReturnType<typeof vi.fn>;
     completeImage: ReturnType<typeof vi.fn>;
     images: ReturnType<typeof vi.fn>;
   };
-  let openStory: () => Promise<void>;
   let openElaborateStory: () => Promise<void>;
   let openChapteredStory: () => Promise<void>;
 
@@ -45,9 +38,7 @@ describe('Chat', () => {
     component = ctx.component;
     fixture = ctx.fixture;
     chatService = ctx.chatService;
-    llm = ctx.llm;
     orch = ctx.orch;
-    openStory = ctx.openStory;
     openElaborateStory = ctx.openElaborateStory;
     openChapteredStory = ctx.openChapteredStory;
   });

@@ -5,7 +5,7 @@ skinparam responseMessageBelowArrow true
 skinparam maxMessageSize 200
 skinparam wrapWidth 190
 skinparam shadowing false
-title Elaborate with a prefetched ("held") chapter\n(spec: flows.spec.ts · "send-elaborate (HELD)" · chat.component.spec.ts)
+title Elaborate with a prefetched ("held") chapter\n(spec: flows.spec.ts · "send-elaborate (HELD)" · chat.elaborate.spec.ts)
 ' Aliases match docs/specs/component-map.puml.
 
 actor User
@@ -23,7 +23,7 @@ User -> PAGE : Ctrl+E → elaborate dialog
 PAGE -> DLG : loadState(chatId)
 DLG --> PAGE : first · last · characters · hints · prefix · stickLast · model
 note right of DLG
-  chat.component.spec: state is stored PER CHAT, reopens at
+  chat.elaborate.spec: state is stored PER CHAT, reopens at
   "previous last + 1", clamps "plan chapters" to 1..50 and
   migrates the legacy "following chapters" value.
 end note

@@ -124,7 +124,10 @@ const ALIASES = [
   ['src/app/components/', 'CMP_CHROME'],
 
   // --- pages -------------------------------------------------------------
-  ['src/app/pages/chat/chat.component.spec.ts', 'PAGE_CHAT'],
+  // The chat page spec is split by concern: chat.component.spec (page
+  // interaction), chat.elaborate.spec (elaborate/batch dialog) and
+  // chat.navbar.spec (navbar selection + context menus).
+  ['src/app/pages/chat/', 'PAGE_CHAT'],
   ['src/app/pages/chat-reader/', 'PAGE_READER'],
   ['src/app/pages/config/', 'PAGE_CONFIG'],
   ['src/app/pages/logs/', 'PAGE_LOGS'],
