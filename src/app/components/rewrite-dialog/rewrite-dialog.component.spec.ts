@@ -9,6 +9,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { SettingsService } from '../../core/settings/settings.service';
 import { LlmUseCaseRunner } from '../../core/llm/orchestration';
 import { RewriteDialogService } from '../../core/dialogs/rewrite-dialog.service';
+import { ConfirmService } from '../../core/dialogs/confirm.service';
 import { RewriteDialogComponent, REWRITE_MODEL_KEY } from './rewrite-dialog.component';
 
 describe('RewriteDialogComponent', () => {
@@ -322,11 +323,46 @@ describe('RewriteDialogComponent', () => {
     fixture.detectChanges();
 
     component.fragment.set('a ruined keep');
-    component.applyEdited();
+    await component.applyEdited();
     fixture.detectChanges();
 
     await expect(p).resolves.toBe('a ruined keep');
     expect(runner.run).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.rewrite-dialog')).toBeNull();
+  });
+
+  it('applyEdited asks for confirmation when the marked text was not changed', async () => {
+    const confirm = TestBed.inject(ConfirmService);
+    const askSpy = vi.spyOn(confirm, 'ask').mockResolvedValue(false);
+    const p = openState();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // The fragment is still the original marked text (the user typed into the
+    // directions field by mistake).
+    await component.applyEdited();
+    fixture.detectChanges();
+
+    expect(askSpy).toHaveBeenCalledTimes(1);
+    // Declined → the dialog stays open and nothing is resolved yet.
+    expect(fixture.nativeElement.querySelector('.rewrite-dialog')).not.toBeNull();
+    dialog.cancel();
+    await expect(p).resolves.toBeNull();
+  });
+
+  it('applyEdited replaces the selection with the unchanged text when confirmed', async () => {
+    const confirm = TestBed.inject(ConfirmService);
+    vi.spyOn(confirm, 'ask').mockResolvedValue(true);
+    const p = openState();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    await component.applyEdited();
+    fixture.detectChanges();
+
+    await expect(p).resolves.toBe('the old tower');
     expect(fixture.nativeElement.querySelector('.rewrite-dialog')).toBeNull();
   });
 

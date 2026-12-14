@@ -5,6 +5,7 @@ import { SettingsService } from '../../core/settings/settings.service';
 import { LlmUseCaseRunner, parseSuggestionVariants } from '../../core/llm/orchestration';
 import type { RewriteContextMode } from '../../core/llm/orchestration';
 import { RewriteDialogService } from '../../core/dialogs/rewrite-dialog.service';
+import { ConfirmService } from '../../core/dialogs/confirm.service';
 import { ModelSelectComponent } from '../model-select/model-select.component';
 
 /**
@@ -44,9 +45,16 @@ export class RewriteDialogComponent {
   readonly settings = inject(SettingsService);
   readonly i18n = inject(I18nService);
   private readonly runner = inject(LlmUseCaseRunner);
+  private readonly confirm = inject(ConfirmService);
 
   /** The text to be rewritten (editable — prefilled from the selection). */
   readonly fragment = signal('');
+  /**
+   * The fragment as it was when the dialog opened. Used to detect that the
+   * user did not actually edit the marked text before pressing "Use my edited
+   * text" (a common mix-up: typing into the directions field instead).
+   */
+  private originalFragment = '';
   /** Free-form directions / hints how the text should change. */
   readonly directions = signal('');
   /** How much surrounding context the model should see. */
@@ -79,6 +87,7 @@ export class RewriteDialogComponent {
       const s = this.dialog.current();
       if (!s) return;
       this.fragment.set(s.fragment);
+      this.originalFragment = s.fragment;
       this.directions.set(s.directions);
       this.contextMode.set(s.contextMode);
       this.suggestions.set(null);
@@ -231,9 +240,23 @@ export class RewriteDialogComponent {
   }
 
   /** Apply the edited fragment as-is, without further LLM changes. */
-  applyEdited(): void {
+  async applyEdited(): Promise<void> {
     const t = this.fragment().trim();
-    if (t) this.dialog.close(t);
+    if (!t) return;
+    // The marked text was not changed: the user most likely typed into the
+    // directions field by mistake (the replacement text belongs in the UPPER
+    // "Marked text" textarea). Ask before replacing the selection with the
+    // identical text, and point at the right field.
+    if (t === this.originalFragment.trim()) {
+      const proceed = await this.confirm.ask({
+        title: this.i18n.t('rewriteDialog.unchangedTitle'),
+        message: this.i18n.t('rewriteDialog.unchangedMsg'),
+        confirmLabel: this.i18n.t('rewriteDialog.unchangedConfirm'),
+        cancelLabel: this.i18n.t('common.cancel')
+      });
+      if (!proceed) return;
+    }
+    this.dialog.close(t);
   }
 
   /** True when the current click interaction started with a pointer press
